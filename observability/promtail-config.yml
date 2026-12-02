@@ -1,0 +1,38 @@
+# Collects container logs through the Docker API (docker_sd) and ships them to Loki.
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+    relabel_configs:
+      # Only containers started by Compose; label each stream with its Compose service name.
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        regex: (.+)
+        action: keep
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        target_label: service
+      - source_labels: [__meta_docker_container_name]
+        regex: /(.*)
+        target_label: container
+    pipeline_stages:
+      # App services log JSON (Winston): promote `level` to a label.
+      # requestId stays in the line (high cardinality); filter it with `| json | requestId="..."`.
+      - match:
+          selector: '{service=~"user-service|task-service|notification-service"}'
+          stages:
+            - json:
+                expressions:
+                  level: level
+            - labels:
+                level:

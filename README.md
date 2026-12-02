@@ -50,6 +50,25 @@ Run one service's unit tests: `cd services/task-service && npm ci && npm test`.
 | `HTTP_TIMEOUT_MS` | task, notification | `3000` |
 | `DOCKERHUB_USERNAME` / `IMAGE_TAG` | compose image names | `iamsansan` / `latest` |
 
+### Monitoring (Prometheus, Grafana, Loki, Promtail, cAdvisor)
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --build
+```
+
+| Tool | URL | Notes |
+|---|---|---|
+| Grafana | http://localhost:3000 | opens the **Team Task Board** dashboard; anonymous read-only, admin `admin`/`admin` locally |
+| Prometheus | http://localhost:9090 | scrapes the 3 services' `/metrics` and cAdvisor |
+| Loki | http://localhost:3100 | logs from every container, labels `service` and `level` |
+
+Dashboard panels: service UP/DOWN, requests/s, 5xx error ratio, reminders sent, request rate and p95 latency per
+service, 5xx rate, requests by route/status, CPU and memory per container, error logs per minute, and a log panel
+filtered by the `requestId`, `service` and `level` variables.
+
+Find one request across services in Grafana → Explore → Loki:
+`{service=~"user-service|task-service|notification-service"} | json | requestId="<id>"`
+
 ### Demo: dependency failure
 
 ```bash
@@ -64,4 +83,4 @@ docker compose start user-service
 - Repo: https://github.com/saltherric/DevOps-Project-
 - Docker Hub: `iamsansan/user-service`, `iamsansan/task-service`, `iamsansan/notification-service`
 - Deployed VM (AWS EC2, Sydney): http://54.206.138.159:3001/health · `:3002` · `:3003` (see `deploy/README.md`)
-- Grafana: _TBD_
+- Grafana: http://54.206.138.159:3000 (anonymous read-only)

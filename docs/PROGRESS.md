@@ -18,12 +18,15 @@
 ## Phase 4 — CI/CD              [x]
 - [x] Workflow `ci-cd.yml` (test ×3 → e2e → build-push ×3 → deploy); PR #6 checks green (test ×3, e2e)
 - [x] Check: PR #6 merged → run 46852939347: 8/8 jobs green; Docker Hub tags `latest` + `a04cb8945788` on all 3 images
-## Phase 5 — Cloud deploy       [ ]
+## Phase 5 — Cloud deploy       [x]
 - [x] AWS EC2 t3.small, Sydney, Ubuntu 24.04, Elastic IP 54.206.138.159, SG ports 22/3001-3003/3000
 - [x] Docker + compose, swap, log rotation, prod compose + VM-generated .env
 - [x] Check: `curl http://54.206.138.159:3001/health` from laptop ✅; newman vs VM 55/55 ✅; 5432 closed ✅
-- [ ] Deploy secrets VM_HOST / VM_USER / SSH_KEY, then a merge deploys automatically
+- [x] Deploy secrets set; PR #7 merge → run 46859897420: 8/8 green, VM runs images tagged a91d6a6 ✅
 ## Phase 6 — Observability      [ ]
+- [x] `docker-compose.monitoring.yml` (Prometheus, Loki, Promtail, Grafana, cAdvisor) + `observability/` configs + provisioned dashboard (16 panels)
+- [x] Local check: 3× newman load → req/s, p95, reminders, CPU, memory all have data; `user-service` stop → up=0, Loki `| json | requestId="grafana-demo-503"` shows task-service `dependency failed target=user-service` + 503
+- [ ] Deploy to VM via CI and check Grafana at http://54.206.138.159:3000
 ## Phase 7 — Demo + docs        [ ]
 ## Environment check (2026-12-02)
 - ⚠️ node v26.14.0 locally — Haysan approved keeping it; Docker images and CI pin Node 20 · ✅ npm 11.21.3
@@ -39,7 +42,6 @@
   `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
 - No application code yet; no existing `.gitignore` to merge.
 ## Blockers / needs Haysan
-- GitHub secrets VM_HOST, VM_USER, SSH_KEY (Haysan sets them).
 - (resolved) `main` ruleset required checks `build`/`test`/`lint`; saltherric removed them. Re-add real ones after PR #6: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
 ## Links
-- Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: https://hub.docker.com/u/iamsansan | VM: http://54.206.138.159:3001/health | Grafana:
+- Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: https://hub.docker.com/u/iamsansan | VM: http://54.206.138.159:3001/health | Grafana: http://54.206.138.159:3000
