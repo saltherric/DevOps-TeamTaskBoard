@@ -57,6 +57,6 @@
   `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
 - No application code yet; no existing `.gitignore` to merge.
 ## Blockers / needs Haysan
-- (resolved) `main` ruleset required checks `build`/`test`/`lint`; saltherric removed them. Re-add real ones after PR #6: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
+- (resolved) `main` ruleset required placeholder checks `build`/`test`/`lint`; saltherric removed them, then (2026-12-02) added the real ones: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
 ## Links
 - Repo: https://github.com/saltherric/DevOps-TeamTaskBoard | Docker Hub: https://hub.docker.com/u/iamsansan | VM: http://54.206.138.159:3001/health | Grafana: http://54.206.138.159:3000
