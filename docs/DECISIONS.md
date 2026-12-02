@@ -32,6 +32,14 @@
 - 2026-12-02 · ci · Buildx with GitHub Actions cache (`type=gha`, per-service scope) · why: dependency layers reused between runs · alternative: no cache
 - 2026-12-02 · ci · `deploy` skips with a notice while the `VM_HOST` secret is empty · why: pipeline stays green before the VM exists (Phase 5) · alternative: add deploy only in Phase 5
 - 2026-12-02 · ci · Actions pinned to current majors (checkout v7, setup-node v7, buildx v4, login v4, build-push v7, ssh-action v1) · why: older majors run on deprecated Node runtimes · alternative: v4-era tags from tutorials
+- 2026-12-02 · cloud · AWS EC2 t3.small in **ap-southeast-2 (Sydney)** on the AWS Free plan ($100 credit, ~$25/mo) · why: no working student credits; the Free plan locks the account to Sydney and switching to Singapore needs a paid plan (card charges) · alternative: upgrade the plan for Singapore (~80 ms lower latency), DigitalOcean SGP1, GCP asia-southeast1
+- 2026-12-02 · cloud · Ubuntu 24.04 LTS, not the default 26.04 · why: plan says 22.04/24.04; Docker install steps best tested there · alternative: 26.04
+- 2026-12-02 · cloud · Elastic IP · why: address survives stop/start, so `VM_HOST` never changes · alternative: auto-assigned public IP
+- 2026-12-02 · cloud · One ed25519 key (`ttb_deploy`) imported into EC2, used by Haysan and by GitHub Actions · why: simple for a course project · alternative: separate admin and deploy keys
+- 2026-12-02 · cloud · Firewall = AWS security group (22, 3001-3003, 3000); no ufw · why: Docker-published ports bypass ufw anyway; the SG is enforced outside the VM · alternative: ufw + DOCKER-USER chain rules
+- 2026-12-02 · cloud · 2 GB swap + Docker log rotation · why: 2 GB RAM is tight once monitoring runs; logs must not fill the disk · alternative: bigger instance
+- 2026-12-02 · cloud · Production `.env` generated on the VM with `openssl rand`, mode 600; prod compose uses `${VAR:?}` so it won't start without secrets · why: secrets never leave the server or pass through chat · alternative: copy .env from the laptop / GitHub secret
+- 2026-12-02 · ci · Deploy downloads `deploy/docker-compose.prod.yml` from the deployed commit SHA before `pull/up` · why: compose changes ship with the code, server stays in sync · alternative: scp-action / manual copy
 
 ## Problems & fixes
 
@@ -41,3 +49,6 @@
 - 2026-12-02 · 503 demo logged two error lines (clean `dependency failed` + a stack trace from the error handler) · fix: mark the 503 as already logged so the trace is one clean line; unit test asserts exactly one error log.
 - 2026-12-02 · In Docker, a stopped service's hostname stops resolving, so the call fails by timeout (ECONNABORTED, ~3 s) instead of ECONNREFUSED · fix: none needed; 3 s `HTTP_TIMEOUT_MS` keeps the 503 fast enough for the demo.
 - 2026-12-02 · Images are ~640 MB, mostly the Prisma CLI + engines needed for `migrate deploy` · fix: accepted for now; could slim later with a multi-stage build.
+- 2026-12-02 · AWS console has no region menu on Console Home; Singapore was "unavailable" · fix: Free plan accounts are pinned to one region (Sydney); stayed there.
+- 2026-12-02 · A Docker Hub token was typed on the command line in chat by mistake · fix: token revoked and replaced; secrets are now set only via `gh secret set` prompts / stdin.
+- 2026-12-02 · newman `--global-var` didn't override the collection's URLs (globals have lower precedence than collection variables) · fix: use `--env-var` to point the collection at the VM.

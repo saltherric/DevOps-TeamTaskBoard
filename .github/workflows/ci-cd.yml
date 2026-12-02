@@ -112,7 +112,10 @@ jobs:
           script: |
             set -e
             cd ~/team-task-board
+            # Compose file from the exact commit being deployed (repo is public).
+            curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/deploy/docker-compose.prod.yml" -o docker-compose.yml
             export IMAGE_TAG=${{ github.sha }}
+            docker compose config -q
             docker compose pull
             docker compose up -d --remove-orphans
             docker image prune -f
