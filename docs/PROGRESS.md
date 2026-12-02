@@ -16,6 +16,8 @@
 - [x] Dockerfile + entrypoint per service, `docker-compose.yml` (6 containers, named volumes, pg_isready healthchecks), Postman collection
 - [x] Check (2026-12-02): fresh clone, no .env → `docker compose up --build -d` → 6/6 healthy → newman 36 requests, 55/55 assertions ✅; 503 demo in Docker: one clean error log ✅
 ## Phase 4 — CI/CD              [ ]
+- [x] Workflow `ci-cd.yml` (test ×3 → e2e → build-push ×3 → deploy); PR #6 checks green (test ×3, e2e)
+- [ ] Merge + check: build-push green, new tags on Docker Hub — **waiting for Docker Hub secrets**
 ## Phase 5 — Cloud deploy       [ ]
 ## Phase 6 — Observability      [ ]
 ## Phase 7 — Demo + docs        [ ]
@@ -33,6 +35,7 @@
   `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
 - No application code yet; no existing `.gitignore` to merge.
 ## Blockers / needs Haysan
-- `main` ruleset requires status checks `build`, `test`, `lint` that no workflow reports yet, so PRs can't merge. Haysan asked saltherric to remove them until Phase 4.
+- GitHub secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (+ `JWT_SECRET`) must be set before PR #6 merges. Repo secrets need admin access, so saltherric may have to set them or grant Haysan admin.
+- (resolved) `main` ruleset required checks `build`/`test`/`lint`; saltherric removed them. Re-add real ones after PR #6: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
 ## Links
 - Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: iamsansan/* | VM: | Grafana:
