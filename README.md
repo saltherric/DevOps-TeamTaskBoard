@@ -63,5 +63,5 @@ docker compose start user-service
 
 - Repo: https://github.com/saltherric/DevOps-Project-
 - Docker Hub: `iamsansan/user-service`, `iamsansan/task-service`, `iamsansan/notification-service`
-- Deployed VM: _TBD_
+- Deployed VM (AWS EC2, Sydney): http://54.206.138.159:3001/health · `:3002` · `:3003` (see `deploy/README.md`)
 - Grafana: _TBD_

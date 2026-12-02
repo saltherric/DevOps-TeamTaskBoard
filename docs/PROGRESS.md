@@ -15,10 +15,14 @@
 ## Phase 3 — Containerized      [x]
 - [x] Dockerfile + entrypoint per service, `docker-compose.yml` (6 containers, named volumes, pg_isready healthchecks), Postman collection
 - [x] Check (2026-12-02): fresh clone, no .env → `docker compose up --build -d` → 6/6 healthy → newman 36 requests, 55/55 assertions ✅; 503 demo in Docker: one clean error log ✅
-## Phase 4 — CI/CD              [ ]
+## Phase 4 — CI/CD              [x]
 - [x] Workflow `ci-cd.yml` (test ×3 → e2e → build-push ×3 → deploy); PR #6 checks green (test ×3, e2e)
-- [ ] Merge + check: build-push green, new tags on Docker Hub — **waiting for Docker Hub secrets**
+- [x] Check: PR #6 merged → run 46852939347: 8/8 jobs green; Docker Hub tags `latest` + `a04cb8945788` on all 3 images
 ## Phase 5 — Cloud deploy       [ ]
+- [x] AWS EC2 t3.small, Sydney, Ubuntu 24.04, Elastic IP 54.206.138.159, SG ports 22/3001-3003/3000
+- [x] Docker + compose, swap, log rotation, prod compose + VM-generated .env
+- [x] Check: `curl http://54.206.138.159:3001/health` from laptop ✅; newman vs VM 55/55 ✅; 5432 closed ✅
+- [ ] Deploy secrets VM_HOST / VM_USER / SSH_KEY, then a merge deploys automatically
 ## Phase 6 — Observability      [ ]
 ## Phase 7 — Demo + docs        [ ]
 ## Environment check (2026-12-02)
@@ -35,7 +39,7 @@
   `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
 - No application code yet; no existing `.gitignore` to merge.
 ## Blockers / needs Haysan
-- GitHub secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (+ `JWT_SECRET`) must be set before PR #6 merges. Repo secrets need admin access, so saltherric may have to set them or grant Haysan admin.
+- GitHub secrets VM_HOST, VM_USER, SSH_KEY (Haysan sets them).
 - (resolved) `main` ruleset required checks `build`/`test`/`lint`; saltherric removed them. Re-add real ones after PR #6: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
 ## Links
-- Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: iamsansan/* | VM: | Grafana:
+- Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: https://hub.docker.com/u/iamsansan | VM: http://54.206.138.159:3001/health | Grafana:

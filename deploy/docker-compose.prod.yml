@@ -1,0 +1,105 @@
+# Production stack for the VM. Copied to ~/team-task-board/docker-compose.yml on the server.
+# Images come from Docker Hub only (never `build:` on the server).
+# Secrets come from ~/team-task-board/.env on the VM (see deploy/README.md); compose refuses to start without them.
+# CI deploys a specific commit with IMAGE_TAG=<sha>; otherwise `latest`.
+
+x-postgres: &postgres
+  image: postgres:16
+  restart: unless-stopped
+  environment: &pg-env
+    POSTGRES_USER: ${POSTGRES_USER:-postgres}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+x-service-env: &service-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  USER_SERVICE_URL: http://user-service:3001
+  TASK_SERVICE_URL: http://task-service:3002
+  NOTIFICATION_SERVICE_URL: http://notification-service:3003
+
+services:
+  user-db:
+    <<: *postgres
+    environment:
+      <<: *pg-env
+      POSTGRES_DB: user_db
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d user_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  task-db:
+    <<: *postgres
+    environment:
+      <<: *pg-env
+      POSTGRES_DB: task_db
+    volumes:
+      - task-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d task_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  notification-db:
+    <<: *postgres
+    environment:
+      <<: *pg-env
+      POSTGRES_DB: notification_db
+    volumes:
+      - notification-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d notification_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  user-service:
+    image: iamsansan/user-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      <<: *service-env
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@user-db:5432/user_db
+    depends_on:
+      user-db:
+        condition: service_healthy
+
+  task-service:
+    image: iamsansan/task-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    environment:
+      <<: *service-env
+      PORT: 3002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@task-db:5432/task_db
+    depends_on:
+      task-db:
+        condition: service_healthy
+
+  notification-service:
+    image: iamsansan/notification-service:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    environment:
+      <<: *service-env
+      PORT: 3003
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@notification-db:5432/notification_db
+      REMINDER_CRON: ${REMINDER_CRON:-0 * * * *}
+      REMINDER_WINDOW_HOURS: ${REMINDER_WINDOW_HOURS:-24}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+
+volumes:
+  user-db-data:
+  task-db-data:
+  notification-db-data:
