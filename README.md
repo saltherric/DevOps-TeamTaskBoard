@@ -11,14 +11,24 @@ DevOps workflow: Docker, CI/CD with GitHub Actions, cloud deploy, and observabil
 
 Monitoring: Prometheus `9090` · Grafana `3000` · Loki `3100`.
 
+**Live:** http://54.206.138.159:3001/health · Grafana http://54.206.138.159:3000 (AWS EC2, Sydney)
+
+![Architecture](docs/architecture.png)
+
+Each service writes only to its own Postgres database and calls the others over REST:
+task → user (membership check), task → notification (after an assign), notification → task + user (hourly reminders).
+See [docs/architecture.md](docs/architecture.md) for the request flows.
+
 ## Repo layout
 
 ```
-services/                 user-service, task-service, notification-service
-observability/            Prometheus, Promtail, Grafana provisioning + dashboards
-.github/workflows/        CI/CD pipeline
-postman/                  API collection for the demo flow
-docs/                     architecture, progress, decisions, report
+services/                 user-service, task-service, notification-service (src/, tests/, prisma/, Dockerfile)
+observability/            Prometheus, Loki, Promtail config + Grafana provisioning and dashboard
+deploy/                   production compose file and VM notes
+.github/workflows/        CI/CD pipeline (test → e2e → build-push → deploy)
+postman/                  API collection for the full demo flow
+scripts/demo.sh           curl demo, local or against the VM
+docs/                     architecture, report, decisions log, progress
 ```
 
 ## Run locally
@@ -26,7 +36,7 @@ docs/                     architecture, progress, decisions, report
 Needs Docker Desktop (Engine running). No `.env` is required for local use: Compose has dev defaults.
 
 ```bash
-git clone https://github.com/saltherric/DevOps-Project-.git && cd DevOps-Project-
+git clone https://github.com/saltherric/DevOps-TeamTaskBoard.git && cd DevOps-TeamTaskBoard
 docker compose up --build -d        # 3 services + 3 Postgres, migrations run on start
 docker compose ps                   # wait until all 6 are "healthy"
 npx newman run postman/team-task-board.postman_collection.json   # full demo flow, 55 assertions
@@ -69,6 +79,17 @@ filtered by the `requestId`, `service` and `level` variables.
 Find one request across services in Grafana → Explore → Loki:
 `{service=~"user-service|task-service|notification-service"} | json | requestId="<id>"`
 
+### Demo script
+
+```bash
+bash scripts/demo.sh                                # local stack
+PAUSE=1 HOST=54.206.138.159 bash scripts/demo.sh    # the VM, pausing between steps
+```
+
+Registers 2 users → team → task due in 1 h → assign → `assigned` notification → reminder job (and its dedupe) →
+done → ~20 s of traffic for Grafana → stops user-service (503 + one error log) → restarts it and checks recovery.
+Run it from Git Bash on Windows.
+
 ### Demo: dependency failure
 
 ```bash
@@ -78,9 +99,28 @@ docker compose logs task-service | grep '"level":"error"'   # one line: dependen
 docker compose start user-service
 ```
 
+## CI/CD
+
+`.github/workflows/ci-cd.yml`, on every PR and push to `main`:
+
+1. **test**: matrix over the 3 services, `npm ci`, `prisma validate`, Jest + Supertest (Prisma and other services mocked)
+2. **e2e**: `docker compose up --build --wait`, then the Postman collection with newman
+3. **build-push** (main only): `iamsansan/<service>:latest` and `:<commit sha>` to Docker Hub
+4. **deploy** (main only): SSH to the VM, fetch that commit's compose + observability files, `IMAGE_TAG=<sha> docker compose pull && up -d`
+
+Secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `VM_HOST`, `VM_USER`, `SSH_KEY`. Deploy details: [deploy/README.md](deploy/README.md).
+
+## Docs
+
+- [docs/REPORT.md](docs/REPORT.md): project report
+- [docs/architecture.md](docs/architecture.md): diagram and request flows
+- [docs/DECISIONS.md](docs/DECISIONS.md): every technical decision and problem, with reasons
+- [docs/PROGRESS.md](docs/PROGRESS.md): phase checklist and check results
+
 ## Links
 
-- Repo: https://github.com/saltherric/DevOps-Project-
-- Docker Hub: `iamsansan/user-service`, `iamsansan/task-service`, `iamsansan/notification-service`
+- Repo: https://github.com/saltherric/DevOps-TeamTaskBoard
+- Docker Hub: [iamsansan/user-service](https://hub.docker.com/r/iamsansan/user-service) · [iamsansan/task-service](https://hub.docker.com/r/iamsansan/task-service) · [iamsansan/notification-service](https://hub.docker.com/r/iamsansan/notification-service)
+- CI runs: https://github.com/saltherric/DevOps-TeamTaskBoard/actions
 - Deployed VM (AWS EC2, Sydney): http://54.206.138.159:3001/health · `:3002` · `:3003` (see `deploy/README.md`)
 - Grafana: http://54.206.138.159:3000 (anonymous read-only)

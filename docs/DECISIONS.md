@@ -49,6 +49,7 @@
 - 2026-12-02 · obs · Monitoring runs as a second compose file in the same project (`-f docker-compose.yml -f docker-compose.monitoring.yml`; `COMPOSE_FILE` on the VM) · why: one network, Prometheus reaches services by name · alternative: separate project + external network
 - 2026-12-02 · obs · Retention: Prometheus 7 d, Loki 7 d · why: enough for the project, small disk use · alternative: defaults (15 d / unlimited)
 - 2026-12-02 · ci · Deploy downloads the commit tarball and copies the compose files + `observability/`, then restarts the monitoring containers · why: config changes ship with the code; replaced bind-mounted files need a restart · alternative: Prometheus/Grafana reload APIs
+- 2026-12-02 · docs · Architecture diagram as Mermaid (`docs/architecture.mmd`), exported to PNG at 2× scale, top-to-bottom layout · why: diagram lives in Git and re-renders with one command; the first left-to-right layout was too wide to read · alternative: draw.io image
 
 ## Problems & fixes
 
@@ -62,3 +63,4 @@
 - 2026-12-02 · A Docker Hub token was typed on the command line in chat by mistake · fix: token revoked and replaced; secrets are now set only via `gh secret set` prompts / stdin.
 - 2026-12-02 · newman `--global-var` didn't override the collection's URLs (globals have lower precedence than collection variables) · fix: use `--env-var` to point the collection at the VM.
 - 2026-12-02 · CI: `npm ci` in `test (user-service)` hung for 10+ min on PR #8 (same lockfile installed in ~20 s in every earlier run; network stall on the runner) · fix: cancelled the run; added `timeout-minutes` to every job (test 10, e2e 20, build-push 15, deploy 10) and 5 min on `npm ci`, so a hang fails fast and can be re-run instead of blocking for GitHub's 6 h default.
+- 2026-12-02 · The repo was renamed by its owner to `saltherric/DevOps-TeamTaskBoard` (noticed when PR #9 opened) · fix: updated links in README/REPORT/PROGRESS and the local `origin` URL; GitHub redirects the old name, and CI uses `${{ github.repository }}`, so the pipeline needed no change.
