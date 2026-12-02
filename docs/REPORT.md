@@ -121,7 +121,13 @@ other's Compose names as hostnames. Services do **not** wait for each other: a m
 start-up failure. No database port is published, and every variable has a development default, so
 `docker compose up --build -d` works from a fresh clone with no `.env` file. We tested exactly that before merging.
 
-[SCREENSHOT: `docker compose ps` showing 6 healthy containers]
+![docker compose ps on the VM](screenshots/10-vm-docker-compose-ps.png)
+*Figure 1. `docker compose ps` on the VM: 11 containers; the three app services run the image tagged with commit
+`a76cca4…` and report `(healthy)`.*
+
+![Image layers on Docker Hub](screenshots/11-docker-hub-image-layers.png)
+*Figure 2. task-service image layers on Docker Hub: the dependency layer (`npm ci`, 83 MB) and `prisma generate`
+come before `COPY src` (5 KB), then `USER node`, `HEALTHCHECK`, the entrypoint and CMD.*
 
 ## 7. CI/CD
 
@@ -140,8 +146,11 @@ The pipeline (`.github/workflows/ci-cd.yml`) has four jobs:
 Secrets live in GitHub Actions secrets (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `VM_HOST`, `VM_USER`, `SSH_KEY`)
 and are never printed or committed. Every job has a timeout, so a hung step fails quickly instead of blocking a PR.
 
-[SCREENSHOT: GitHub Actions run with all 8 jobs green]
-[SCREENSHOT: Docker Hub tags page showing `latest` and a commit SHA]
+![GitHub Actions run](screenshots/12-github-actions-run-green.png)
+*Figure 3. The pipeline for the merge of PR #9: test ×3 → e2e → build-push ×3 → deploy, all green in 2 min 54 s.*
+
+![Docker Hub tags](screenshots/13-docker-hub-tags.png)
+*Figure 4. Docker Hub: the commit-SHA tag and `latest` point to the same image digest (156 MB compressed).*
 
 ## 8. Cloud deployment
 
@@ -177,8 +186,14 @@ read-only access lets anyone open the link. Panels: service UP/DOWN, requests pe
 reminders sent, request rate and p95 latency per service, 5xx rate, requests by route and status, CPU and memory per
 container, error logs per minute, and a log panel filtered by `requestId`, `service` and `level`.
 
-[SCREENSHOT: Grafana dashboard — Availability row, all three services UP]
-[SCREENSHOT: Grafana dashboard — Traffic row during demo step 8, request rate rising]
+![Grafana dashboard overview](screenshots/01-grafana-dashboard-overview.png)
+*Figure 5. The provisioned Team Task Board dashboard: variables at the top, Availability and Traffic rows.*
+
+![All services UP during the demo traffic](screenshots/03-grafana-all-up-during-traffic.png)
+*Figure 6. Availability row during demo step 8: all three services UP, 2.68 requests/s, 2 reminders sent.*
+
+![Request rate rising during demo step 8](screenshots/04-grafana-traffic-rising.png)
+*Figure 7. Traffic row: request rate and p95 latency rise during the ~20 seconds of demo traffic (10:22).*
 
 **Error-trace walkthrough (the 503 demo).**
 1. `docker compose stop user-service`.
@@ -190,9 +205,26 @@ container, error logs per minute, and a log panel filtered by `requestId`, `serv
    followed by the `503` "request completed" line.
 5. `docker compose start user-service`; the panel returns to UP and the same request succeeds.
 
-[SCREENSHOT: Grafana — user-service DOWN after `docker compose stop user-service`]
-[SCREENSHOT: Grafana log panel filtered by the demo-503 requestId, showing "dependency failed"]
-[SCREENSHOT: Grafana — all services UP again after restart]
+![Demo step 9: HTTP 503](screenshots/05-demo-terminal-503.png)
+*Figure 8. Demo step 9 on the VM: user-service is stopped and the assign call returns 503 with the request id.*
+
+![user-service DOWN](screenshots/06-grafana-user-service-down.png)
+*Figure 9. Grafana marks user-service DOWN while task-service and notification-service stay UP.*
+
+![5xx spike](screenshots/07-grafana-5xx-spike.png)
+*Figure 10. "Error rate (5xx / s)" shows the task-service 503 spike; "Requests by route and status" lists `/:id/assign 503`.*
+
+![Loki log line, parsed fields](screenshots/14-loki-log-parsed-fields.png)
+![Loki log line, labels](screenshots/15-loki-log-labels.png)
+*Figure 11. The dashboard's log panel filtered by `requestId = demo-503-1796224723`: one `error` line from
+task-service, `dependency failed`, `target: user-service`, reason `ECONNABORTED` (the 3 s timeout), and the URL of the
+failed membership call. The labels show Promtail's `service` and `level`.*
+
+![Demo step 10: recovery](screenshots/08-demo-terminal-recovery.png)
+*Figure 12. Demo step 10: user-service restarts and the same call succeeds again (HTTP 200).*
+
+![All services UP after restart](screenshots/09-grafana-all-up-after-restart.png)
+*Figure 13. After the restart all three services are UP again; the 5-minute 5xx ratio still shows the single 503 (0.415%).*
 
 ## 10. Testing
 
@@ -208,6 +240,10 @@ container, error logs per minute, and a log panel filtered by `requestId`, `serv
 - **Manually,** `scripts/demo.sh` repeats the demo with curl against the laptop or the VM, including the failure
   and recovery steps.
 
+![Demo script, steps 0–8, against the VM](screenshots/02-demo-terminal-steps-0-8.png)
+*Figure 14. `PAUSE=1 HOST=54.206.138.159 bash scripts/demo.sh`: register, login, team, assign, `assigned`
+notification, reminder sent once and skipped on the second run, task done.*
+
 ## 11. Problems and fixes, lessons learned
 
 - **Branch rules before CI existed.** The repo's `main` ruleset required checks named `build`, `test` and `lint`
@@ -218,8 +254,8 @@ container, error logs per minute, and a log panel filtered by `requestId`, `serv
   log". *Lesson:* the error path is part of the product, so test it like a feature.
 - **Slow 503 in Docker.** When a container stops, its hostname disappears, so calls fail by our 3-second timeout
   rather than instantly. Without the timeout, a request would hang; with it, users get a 503 quickly.
-- **Large images (~640 MB),** mostly the Prisma CLI and engines needed for migrations at start-up. Accepted for now;
-  a multi-stage build is the next step.
+- **Large images (156 MB compressed, ~640 MB unpacked),** mostly the Prisma CLI and engines needed for migrations at
+  start-up. Accepted for now; a multi-stage build is the next step.
 - **AWS region lock.** The Free plan only allowed Sydney. *Lesson:* check account limits before planning a region.
 - **A secret typed into a chat.** A Docker Hub token was once written on a command line. We revoked it at once,
   created a new one and from then on set secrets only through `gh secret set` prompts or by reading from a file.
