@@ -14,6 +14,11 @@
 - 2026-12-02 · task · Every task read/write checks the caller's membership via user-service · why: team data stays private; also makes the 503 demo work from any endpoint · alternative: trust teamId from the client
 - 2026-12-02 · task · `/tasks/due-soon` only returns tasks with an assignee, due between now and now+N hours, not `done` · why: a reminder needs someone to remind · alternative: include overdue tasks
 - 2026-12-02 · task · Internal HTTP calls time out after 3 s (`HTTP_TIMEOUT_MS`) · why: a hung dependency becomes a fast 503 instead of a hung request · alternative: axios default (no timeout)
+- 2026-12-02 · notification · Reminder job calls task/user services with a 5-minute service JWT (`{service:"notification-service"}`) signed with `JWT_SECRET` · why: cron runs have no user token · alternative: a static API key
+- 2026-12-02 · notification · Cron scheduled in `src/index.js`, job logic in `src/jobs/reminders.js`, shared with `POST /jobs/reminders/run` · why: tests import the app without starting timers; demo and cron use the same code · alternative: schedule inside app.js
+- 2026-12-02 · notification · Dedupe = skip a task if any `reminder` row exists for it, plus an in-process "already running" guard · why: matches spec, simple · alternative: partial unique index on (task_id) where type='reminder'
+- 2026-12-02 · notification · Users can read/mark only their own notifications (403 otherwise); service tokens can act for anyone · why: privacy · alternative: open to any logged-in user
+- 2026-12-02 · process · Phase 2 wiring (env URLs, membership call, notify-after-assign, cron, 503 + error log, X-Request-Id forwarding) was built into the services during Phase 1, so Phase 2 is just its check · why: writing the clients once avoided throwaway stubs; the axios mocks cover them in unit tests · alternative: stub calls in Phase 1 and rewrite in Phase 2
 
 ## Problems & fixes
 

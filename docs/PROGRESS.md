@@ -6,10 +6,12 @@
 - [x] `docker run --rm hello-world` ✅ · `gh auth status` ✅ (Haysansan)
 - [x] Git identity set by Haysan (Haysansan <haysan.eang@gmail.com>)
 - [x] PR opened: #1 (merge blocked by ruleset, see Blockers)
-## Phase 1 — Services alone     [ ] user [ ] task [ ] notification
+## Phase 1 — Services alone     [x] user [x] task [x] notification
 - [x] user-service: Prisma schema + init migration, all endpoints, JWT, metrics, logs; `npm test` 19/19; curl flow OK (PR #2 merged)
-- [x] task-service: all endpoints incl. due-soon, membership check, assign→notify with rollback, 503 + error log; `npm test` 19/19; curl OK with user-service up/down
-## Phase 2 — Connected          [ ]
+- [x] task-service: all endpoints incl. due-soon, membership check, assign→notify with rollback, 503 + error log; `npm test` 19/19; curl OK with user-service up/down (PR #3 merged)
+- [x] notification-service: endpoints, reminder job (cron + `POST /jobs/reminders/run`), dedupe, `reminders_sent_total`; `npm test` 13/13; curl OK
+## Phase 2 — Connected          [x]
+- [x] Check (2026-12-02, all 3 services local): assign task 1 → Bob has an `assigned` notification; reminders run → 1 sent, rerun → 1 skipped; one X-Request-Id traced across user/task/notification logs; user-service down → 503 + error log
 ## Phase 3 — Containerized      [ ]
 ## Phase 4 — CI/CD              [ ]
 ## Phase 5 — Cloud deploy       [ ]
