@@ -1,0 +1,44 @@
+flowchart TB
+  client["Client — Postman · curl · scripts/demo.sh"]
+
+  subgraph cicd["GitHub Actions (push to main)"]
+    direction LR
+    t["test ×3"] --> e["e2e: compose + newman"] --> b["build-push ×3"] --> d["deploy over SSH"]
+  end
+  hub[("Docker Hub<br/>iamsansan/*<br/>:latest + :sha")]
+
+  subgraph vm["AWS EC2 t3.small · Sydney · Docker Compose"]
+    direction TB
+    subgraph app["Application — one database per service"]
+      direction LR
+      user["user-service :3001<br/>users · teams · JWT"]
+      task["task-service :3002<br/>tasks · status · due-soon"]
+      notif["notification-service :3003<br/>notifications · hourly cron"]
+      udb[("user_db")]
+      tdb[("task_db")]
+      ndb[("notification_db")]
+      user --- udb
+      task --- tdb
+      notif --- ndb
+      task -->|"① membership check"| user
+      task -->|"② POST /notifications"| notif
+      notif -->|"③ GET /tasks/due-soon"| task
+      notif -->|"③ GET /users/:id"| user
+    end
+    subgraph obs["Observability"]
+      direction LR
+      cadv["cAdvisor<br/>CPU · memory"]
+      prom["Prometheus :9090"]
+      promtail["Promtail"]
+      loki["Loki :3100"]
+      graf["Grafana :3000<br/>dashboard + logs"]
+      cadv --> prom --> graf
+      promtail --> loki --> graf
+    end
+    app -.->|"/metrics · JSON logs"| obs
+  end
+
+  client -->|"REST + JWT"| app
+  b --> hub
+  hub -.->|"pull :sha"| vm
+  d -->|"compose pull + up"| vm
