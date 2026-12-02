@@ -11,7 +11,7 @@ DevOps workflow: Docker, CI/CD with GitHub Actions, cloud deploy, and observabil
 
 Monitoring: Prometheus `9090` · Grafana `3000` · Loki `3100`.
 
-**Live:** http://54.206.138.159:3001/health · Grafana http://54.206.138.159:3000 (AWS EC2, Sydney)
+**Live:** https://teamtaskboard.duckdns.org/ · API e.g. https://teamtaskboard.duckdns.org/user/health · Grafana https://teamtaskboard.duckdns.org/grafana/ (AWS EC2, Sydney)
 
 ![Architecture](docs/architecture.png)
 
@@ -83,7 +83,7 @@ Find one request across services in Grafana → Explore → Loki:
 
 ```bash
 bash scripts/demo.sh                                # local stack
-PAUSE=1 HOST=54.206.138.159 bash scripts/demo.sh    # the VM, pausing between steps
+PAUSE=1 BASE=https://teamtaskboard.duckdns.org bash scripts/demo.sh   # production via HTTPS, pausing between steps
 ```
 
 Registers 2 users → team → task due in 1 h → assign → `assigned` notification → reminder job (and its dedupe) →
@@ -124,5 +124,5 @@ Secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `VM_HOST`, `VM_USER`, `SSH_KEY
 - Repo: https://github.com/saltherric/DevOps-TeamTaskBoard
 - Docker Hub: [iamsansan/user-service](https://hub.docker.com/r/iamsansan/user-service) · [iamsansan/task-service](https://hub.docker.com/r/iamsansan/task-service) · [iamsansan/notification-service](https://hub.docker.com/r/iamsansan/notification-service)
 - CI runs: https://github.com/saltherric/DevOps-TeamTaskBoard/actions
-- Deployed VM (AWS EC2, Sydney): http://54.206.138.159:3001/health · `:3002` · `:3003` (see `deploy/README.md`)
-- Grafana: http://54.206.138.159:3000 (anonymous read-only)
+- Production (AWS EC2, Sydney, HTTPS gateway): https://teamtaskboard.duckdns.org/ with `/user/…`, `/task/…`, `/notification/…` (see `deploy/README.md`)
+- Grafana: https://teamtaskboard.duckdns.org/grafana/ (anonymous read-only)

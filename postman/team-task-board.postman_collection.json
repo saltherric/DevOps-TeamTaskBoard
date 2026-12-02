@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Team Task Board",
-    "description": "Full demo flow: register 2 users, login, team, membership, task, assign, assigned notification, reminder job (+ dedupe), status done, read, errors. Run with: npx newman run postman/team-task-board.postman_collection.json",
+    "description": "Full demo flow: register 2 users, login, team, membership, task, assign, assigned notification, reminder job (+ dedupe), status done, read, errors. Run with: npx newman run postman/team-task-board.postman_collection.json Against the HTTPS gateway: --env-var userUrl=https://<domain>/user --env-var taskUrl=https://<domain>/task --env-var notifUrl=https://<domain>/notification --env-var metricsPublic=false (then /metrics must be hidden: 404).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -20,6 +20,10 @@
     {
       "key": "password",
       "value": "secret123"
+    },
+    {
+      "key": "metricsPublic",
+      "value": "true"
     }
   ],
   "item": [
@@ -111,15 +115,19 @@
           }
         },
         {
-          "name": "metrics exposed",
+          "name": "metrics exposed (direct) / hidden (gateway)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200', () => pm.response.to.have.status(200));",
-                  "      pm.test('http_requests_total', () => pm.expect(pm.response.text()).to.include('http_requests_total'));"
+                  "if (pm.variables.get(\"metricsPublic\") === \"false\") {",
+                  "  pm.test(\"gateway hides /metrics (404)\", () => pm.response.to.have.status(404));",
+                  "} else {",
+                  "  pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"http_requests_total\", () => pm.expect(pm.response.text()).to.include(\"http_requests_total\"));",
+                  "}"
                 ]
               }
             }
@@ -1081,14 +1089,18 @@
           }
         },
         {
-          "name": "reminders_sent_total metric",
+          "name": "reminders_sent_total metric (direct) / hidden (gateway)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('counter exposed', () => pm.expect(pm.response.text()).to.match(/reminders_sent_total\\{[^}]*\\} [1-9]/));"
+                  "if (pm.variables.get(\"metricsPublic\") === \"false\") {",
+                  "  pm.test(\"gateway hides /metrics (404)\", () => pm.response.to.have.status(404));",
+                  "} else {",
+                  "  pm.test(\"counter exposed\", () => pm.expect(pm.response.text()).to.match(/reminders_sent_total{[^}]*} [1-9]/));",
+                  "}"
                 ]
               }
             }

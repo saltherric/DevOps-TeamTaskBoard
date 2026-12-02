@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
 # Team Task Board: end-to-end demo with curl.
 #
-#   scripts/demo.sh                       # against the local compose stack
-#   HOST=54.206.138.159 scripts/demo.sh   # against the VM (failure step uses ssh)
-#   PAUSE=1 scripts/demo.sh               # wait for Enter between steps (live presentation)
+#   scripts/demo.sh                                          # local compose stack (direct ports)
+#   BASE=https://teamtaskboard.duckdns.org scripts/demo.sh   # production, through the HTTPS gateway
+#   HOST=<ip> scripts/demo.sh                                # a host with ports 3001-3003 open
+#   PAUSE=1 ...                                              # wait for Enter between steps (live presentation)
+#   INSECURE=1 BASE=https://localhost ...                    # local gateway with its self-signed certificate
 #
 # Needs: bash, curl, node (for JSON parsing). Failure demo needs docker (local) or ssh + ~/.ssh/ttb_deploy (VM).
 set -euo pipefail
 
-HOST="${HOST:-localhost}"
-USER_URL="http://$HOST:3001"
-TASK_URL="http://$HOST:3002"
-NOTIF_URL="http://$HOST:3003"
+if [ -n "${BASE:-}" ]; then
+  # Gateway mode: one HTTPS address, the path prefix picks the service.
+  BASE="${BASE%/}"
+  USER_URL="$BASE/user"; TASK_URL="$BASE/task"; NOTIF_URL="$BASE/notification"
+  HOST="${BASE#*://}"; HOST="${HOST%%/*}"
+else
+  HOST="${HOST:-localhost}"
+  USER_URL="http://$HOST:3001"; TASK_URL="http://$HOST:3002"; NOTIF_URL="http://$HOST:3003"
+fi
+K=""; [ "${INSECURE:-0}" = "1" ] && K="-k"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/ttb_deploy}"
 PAUSE="${PAUSE:-0}"
 RUN="$(date +%s)"
@@ -22,7 +30,7 @@ pause() { if [ "$PAUSE" = "1" ]; then read -r -p "   [Enter] " _; fi; }
 field() { node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const v=process.argv[1].split(".").reduce((o,k)=>o&&o[k],JSON.parse(d));console.log(typeof v==="object"?JSON.stringify(v):v)})' "$1"; }
 api() { # api METHOD URL [TOKEN] [BODY] [REQUEST_ID] -> prints body, sets $STATUS
   local method=$1 url=$2 token=${3:-} body=${4:-} rid=${5:-}
-  local args=(-s -o /tmp/ttb_body -w '%{http_code}' -X "$method" "$url")
+  local args=($K -s -o /tmp/ttb_body -w '%{http_code}' -X "$method" "$url")
   [ -n "$token" ] && args+=(-H "Authorization: Bearer $token")
   [ -n "$body" ] && args+=(-H "$JSON" -d "$body")
   [ -n "$rid" ] && args+=(-H "X-Request-Id: $rid")
@@ -34,8 +42,8 @@ compose() { # run a docker compose command where the stack lives
   else ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new "ubuntu@$HOST" "cd ~/team-task-board && docker compose $*"; fi
 }
 
-bold "0. Health ($HOST)"
-for u in "$USER_URL" "$TASK_URL" "$NOTIF_URL"; do echo "   $(curl -s "$u/health")"; done
+bold "0. Health (${BASE:-$HOST})"
+for u in "$USER_URL" "$TASK_URL" "$NOTIF_URL"; do echo "   $(curl $K -s "$u/health")"; done
 pause
 
 bold "1. Register Alice and Bob"
@@ -83,9 +91,9 @@ pause
 bold "8. Generate traffic for Grafana (~20 s) — watch 'Request rate by service'"
 end=$((SECONDS + 20))
 while [ $SECONDS -lt $end ]; do
-  curl -s -o /dev/null "$TASK_URL/tasks?teamId=$TEAM_ID" -H "Authorization: Bearer $ALICE" &
-  curl -s -o /dev/null "$USER_URL/users/$BOB_ID" -H "Authorization: Bearer $ALICE" &
-  curl -s -o /dev/null "$NOTIF_URL/users/$BOB_ID/notifications" -H "Authorization: Bearer $BOB" &
+  curl $K -s -o /dev/null "$TASK_URL/tasks?teamId=$TEAM_ID" -H "Authorization: Bearer $ALICE" &
+  curl $K -s -o /dev/null "$USER_URL/users/$BOB_ID" -H "Authorization: Bearer $ALICE" &
+  curl $K -s -o /dev/null "$NOTIF_URL/users/$BOB_ID/notifications" -H "Authorization: Bearer $BOB" &
   wait; sleep 0.2
 done
 echo "   done"
@@ -103,7 +111,7 @@ pause
 
 bold "10. Restart user-service and recover"
 compose start user-service
-for _ in $(seq 1 30); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$USER_URL/health")" = "200" ] && break; sleep 1; done
+for _ in $(seq 1 30); do [ "$(curl $K -s -o /dev/null -w '%{http_code}' "$USER_URL/health")" = "200" ] && break; sleep 1; done
 api GET "$TASK_URL/tasks/$TASK_ID" "$ALICE" >/dev/null
 echo "   task-service -> user-service again: HTTP $STATUS (expected 200)"
 

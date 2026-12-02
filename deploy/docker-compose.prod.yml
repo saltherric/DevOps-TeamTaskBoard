@@ -2,6 +2,7 @@
 # Images come from Docker Hub only (never `build:` on the server).
 # Secrets come from ~/team-task-board/.env on the VM (see deploy/README.md); compose refuses to start without them.
 # CI deploys a specific commit with IMAGE_TAG=<sha>; otherwise `latest`.
+# Service ports are bound to 127.0.0.1 only: the public way in is the HTTPS gateway (deploy/docker-compose.gateway.yml).
 
 x-postgres: &postgres
   image: postgres:16
@@ -62,7 +63,7 @@ services:
     image: iamsansan/user-service:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     environment:
       <<: *service-env
       PORT: 3001
@@ -75,7 +76,7 @@ services:
     image: iamsansan/task-service:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "3002:3002"
+      - "127.0.0.1:3002:3002"
     environment:
       <<: *service-env
       PORT: 3002
@@ -88,7 +89,7 @@ services:
     image: iamsansan/notification-service:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "3003:3003"
+      - "127.0.0.1:3003:3003"
     environment:
       <<: *service-env
       PORT: 3003

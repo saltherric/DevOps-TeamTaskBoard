@@ -9,6 +9,7 @@ flowchart TB
 
   subgraph vm["AWS EC2 t3.small · Sydney · Docker Compose"]
     direction TB
+    gw["Caddy HTTPS gateway :80/:443<br/>teamtaskboard.duckdns.org<br/>/user · /task · /notification · /grafana"]
     subgraph app["Application — one database per service"]
       direction LR
       user["user-service :3001<br/>users · teams · JWT"]
@@ -38,7 +39,9 @@ flowchart TB
     app -.->|"/metrics · JSON logs"| obs
   end
 
-  client -->|"REST + JWT"| app
+  client -->|"HTTPS + JWT"| gw
+  gw -->|"by path prefix"| app
+  gw -.->|"/grafana"| obs
   b --> hub
   hub -.->|"pull :sha"| vm
   d -->|"compose pull + up"| vm
