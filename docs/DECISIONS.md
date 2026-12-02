@@ -50,6 +50,7 @@
 - 2026-12-02 · obs · Retention: Prometheus 7 d, Loki 7 d · why: enough for the project, small disk use · alternative: defaults (15 d / unlimited)
 - 2026-12-02 · ci · Deploy downloads the commit tarball and copies the compose files + `observability/`, then restarts the monitoring containers · why: config changes ship with the code; replaced bind-mounted files need a restart · alternative: Prometheus/Grafana reload APIs
 - 2026-12-02 · docs · Architecture diagram as Mermaid (`docs/architecture.mmd`), exported to PNG at 2× scale, top-to-bottom layout · why: diagram lives in Git and re-renders with one command; the first left-to-right layout was too wide to read · alternative: draw.io image
+- 2026-12-02 · ci · `main` ruleset requires `test ×3` + `e2e`, not `build-push`/`deploy` · why: only checks that run on PRs can be required; the post-merge jobs never report on a PR and would block every merge (the PR #1 trap) · alternative: no required checks (red CI could be merged by mistake)
 
 ## Problems & fixes
 

@@ -108,6 +108,8 @@ docker compose start user-service
 3. **build-push** (main only): `iamsansan/<service>:latest` and `:<commit sha>` to Docker Hub
 4. **deploy** (main only): SSH to the VM, fetch that commit's compose + observability files, `IMAGE_TAG=<sha> docker compose pull && up -d`
 
+`main` is protected: PRs only, and the 3 `test` jobs plus `e2e` must pass before merging.
+
 Secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `VM_HOST`, `VM_USER`, `SSH_KEY`. Deploy details: [deploy/README.md](deploy/README.md).
 
 ## Docs

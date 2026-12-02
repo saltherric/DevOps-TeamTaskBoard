@@ -146,6 +146,10 @@ The pipeline (`.github/workflows/ci-cd.yml`) has four jobs:
 Secrets live in GitHub Actions secrets (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `VM_HOST`, `VM_USER`, `SSH_KEY`)
 and are never printed or committed. Every job has a timeout, so a hung step fails quickly instead of blocking a PR.
 
+A branch ruleset on `main` blocks direct pushes and force-pushes and **requires the four checks** `test (user-service)`,
+`test (task-service)`, `test (notification-service)` and `e2e (compose + newman)` to pass before a pull request can
+be merged. Broken code cannot reach `main`, so it can never reach the build-push and deploy jobs either.
+
 ![GitHub Actions run](screenshots/12-github-actions-run-green.png)
 *Figure 3. The pipeline for the merge of PR #9: test ×3 → e2e → build-push ×3 → deploy, all green in 2 min 54 s.*
 
@@ -301,7 +305,9 @@ notification, reminder sent once and skipped on the second run, task done.*
   outage or migration cannot corrupt another's tables. Cross-service data goes through APIs.
 - *What happens if user-service dies?* Calls that need it return 503 within 3 seconds, with one error log naming
   `user-service`. The other services stay up, Grafana shows it DOWN, and Docker restarts it (`restart: unless-stopped`).
-- *How does a commit reach production?* PR → tests and e2e → merge → images pushed as `latest` and `<sha>` → deploy
+- *Can someone merge broken code?* No. The `main` ruleset requires the 4 test/e2e checks to pass before the Merge
+  button works, and direct pushes to `main` are blocked.
+- *How does a commit reach production?* PR → tests and e2e (required) → merge → images pushed as `latest` and `<sha>` → deploy
   job SSHes to the VM → `IMAGE_TAG=<sha> docker compose pull && up -d` → migrations run on start.
 - *How do you roll back?* `IMAGE_TAG=<older sha> docker compose up -d` on the VM, or revert the commit and merge.
 - *Where are the secrets?* GitHub Actions secrets for the pipeline; a `.env` generated on the VM for production.
