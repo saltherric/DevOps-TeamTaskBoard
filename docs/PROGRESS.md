@@ -12,7 +12,9 @@
 - [x] notification-service: endpoints, reminder job (cron + `POST /jobs/reminders/run`), dedupe, `reminders_sent_total`; `npm test` 13/13; curl OK
 ## Phase 2 — Connected          [x]
 - [x] Check (2026-12-02, all 3 services local): assign task 1 → Bob has an `assigned` notification; reminders run → 1 sent, rerun → 1 skipped; one X-Request-Id traced across user/task/notification logs; user-service down → 503 + error log
-## Phase 3 — Containerized      [ ]
+## Phase 3 — Containerized      [x]
+- [x] Dockerfile + entrypoint per service, `docker-compose.yml` (6 containers, named volumes, pg_isready healthchecks), Postman collection
+- [x] Check (2026-12-02): fresh clone, no .env → `docker compose up --build -d` → 6/6 healthy → newman 36 requests, 55/55 assertions ✅; 503 demo in Docker: one clean error log ✅
 ## Phase 4 — CI/CD              [ ]
 ## Phase 5 — Cloud deploy       [ ]
 ## Phase 6 — Observability      [ ]

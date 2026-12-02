@@ -1,0 +1,1432 @@
+{
+  "info": {
+    "name": "Team Task Board",
+    "description": "Full demo flow: register 2 users, login, team, membership, task, assign, assigned notification, reminder job (+ dedupe), status done, read, errors. Run with: npx newman run postman/team-task-board.postman_collection.json",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "userUrl",
+      "value": "http://localhost:3001"
+    },
+    {
+      "key": "taskUrl",
+      "value": "http://localhost:3002"
+    },
+    {
+      "key": "notifUrl",
+      "value": "http://localhost:3003"
+    },
+    {
+      "key": "password",
+      "value": "secret123"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Health",
+      "item": [
+        {
+          "name": "user-service health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('service name', () => pm.expect(pm.response.json()).to.eql({ status: 'ok', service: 'user-service' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{userUrl}}/health",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "task-service health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('service name', () => pm.expect(pm.response.json()).to.eql({ status: 'ok', service: 'task-service' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{taskUrl}}/health",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "notification-service health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('service name', () => pm.expect(pm.response.json()).to.eql({ status: 'ok', service: 'notification-service' }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notifUrl}}/health",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "metrics exposed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('http_requests_total', () => pm.expect(pm.response.text()).to.include('http_requests_total'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{taskUrl}}/metrics",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "metrics"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Users & auth",
+      "item": [
+        {
+          "name": "register user 1 (lead)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);",
+                  "      pm.collectionVariables.set('email1', 'alice.' + run + '@example.com');",
+                  "      pm.collectionVariables.set('email2', 'bob.' + run + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 created', () => pm.response.to.have.status(201));",
+                  "      const b = pm.response.json();",
+                  "      pm.test('no password in response', () => pm.expect(b.user).to.not.have.property('passwordHash'));",
+                  "      pm.collectionVariables.set('user1Id', b.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/auth/register",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice\",\n  \"email\": \"{{email1}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "register user 2 (member)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 created', () => pm.response.to.have.status(201));",
+                  "      pm.collectionVariables.set('user2Id', pm.response.json().user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/auth/register",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bob\",\n  \"email\": \"{{email2}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "register duplicate email -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/auth/register",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alice again\",\n  \"email\": \"{{email1}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "login user 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      const t = pm.response.json().token;",
+                  "      pm.test('JWT returned', () => pm.expect(t.split('.')).to.have.length(3));",
+                  "      pm.collectionVariables.set('token1', t);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/auth/login",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email1}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "login user 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.collectionVariables.set('token2', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/auth/login",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email2}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "login wrong password -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/auth/login",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email1}}\",\n  \"password\": \"wrong-password\"\n}"
+            }
+          }
+        },
+        {
+          "name": "get user 2 profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('name is Bob', () => pm.expect(pm.response.json().name).to.eql('Bob'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/users/{{user2Id}}",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{user2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "get user without token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{userUrl}}/users/{{user2Id}}",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{user2Id}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Team",
+      "item": [
+        {
+          "name": "create team (user 1 becomes lead)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "      const b = pm.response.json();",
+                  "      pm.test('creator is lead', () => pm.expect(b.members[0].role).to.eql('lead'));",
+                  "      pm.collectionVariables.set('teamId', b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Team\"\n}"
+            }
+          }
+        },
+        {
+          "name": "add user 2 to team",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// send userId as a number",
+                  "      const raw = JSON.parse(pm.request.body.raw.replace('\"{{user2Id}}\"', pm.collectionVariables.get('user2Id')));",
+                  "      pm.request.body.raw = JSON.stringify(raw);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "      pm.test('role member', () => pm.expect(pm.response.json().role).to.eql('member'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams/{{teamId}}/members",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams",
+                "{{teamId}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{user2Id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "membership check user 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 member', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams/{{teamId}}/members/{{user2Id}}",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams",
+                "{{teamId}}",
+                "members",
+                "{{user2Id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "user 2 cannot add members -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams/{{teamId}}/members",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams",
+                "{{teamId}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 1\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Task + assign",
+      "item": [
+        {
+          "name": "create task due in 1h",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('dueDate', new Date(Date.now() + 3600 * 1000).toISOString());",
+                  "      const raw = JSON.parse(pm.request.body.raw.replace('\"{{teamId}}\"', pm.collectionVariables.get('teamId')));",
+                  "      pm.request.body.raw = JSON.stringify(raw);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "      const b = pm.response.json();",
+                  "      pm.test('status todo', () => pm.expect(b.status).to.eql('todo'));",
+                  "      pm.collectionVariables.set('taskId', b.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"title\": \"Prepare demo\",\n  \"description\": \"Rehearse the flow\",\n  \"dueDate\": \"{{dueDate}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "list team tasks (todo)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      const id = Number(pm.collectionVariables.get('taskId'));",
+                  "      pm.test('task listed', () => pm.expect(pm.response.json().map((t) => t.id)).to.include(id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks?teamId={{teamId}}&status=todo",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "teamId",
+                  "value": "{{teamId}}"
+                },
+                {
+                  "key": "status",
+                  "value": "todo"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "assign task to user 2",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.raw = JSON.stringify({ assigneeId: Number(pm.collectionVariables.get('user2Id')) });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('assignee saved', () =>",
+                  "        pm.expect(pm.response.json().assigneeId).to.eql(Number(pm.collectionVariables.get('user2Id'))));",
+                  "      pm.test('request id echoed', () => pm.expect(pm.response.headers.get('X-Request-Id')).to.include('newman-assign-'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "newman-assign-{{taskId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{taskId}}/assign",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "assign"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": \"{{user2Id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "assign to non-member -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{taskId}}/assign",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "assign"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigneeId\": 999999\n}"
+            }
+          }
+        },
+        {
+          "name": "get task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{taskId}}",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Notifications + reminders",
+      "item": [
+        {
+          "name": "user 2 sees assigned notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      const taskId = Number(pm.collectionVariables.get('taskId'));",
+                  "      const n = pm.response.json().find((x) => x.taskId === taskId && x.type === 'assigned');",
+                  "      pm.test('assigned notification exists', () => pm.expect(n).to.be.an('object'));",
+                  "      pm.collectionVariables.set('notificationId', n && n.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{notifUrl}}/users/{{user2Id}}/notifications",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{user2Id}}",
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "user 1 cannot read user 2's notifications -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{notifUrl}}/users/{{user2Id}}/notifications",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{user2Id}}",
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "run reminder job now",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('at least one sent', () => pm.expect(pm.response.json().sent).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{notifUrl}}/jobs/reminders/run",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "reminders",
+                "run"
+              ]
+            }
+          }
+        },
+        {
+          "name": "run reminder job again (dedupe)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('already-reminded tasks skipped', () => pm.expect(pm.response.json().skipped).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{notifUrl}}/jobs/reminders/run",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "jobs",
+                "reminders",
+                "run"
+              ]
+            }
+          }
+        },
+        {
+          "name": "user 2 has exactly one reminder for the task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const taskId = Number(pm.collectionVariables.get('taskId'));",
+                  "      const r = pm.response.json().filter((x) => x.taskId === taskId && x.type === 'reminder');",
+                  "      pm.test('one reminder', () => pm.expect(r).to.have.length(1));",
+                  "      pm.test('mentions Bob', () => pm.expect(r[0].message).to.include('Bob'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{notifUrl}}/users/{{user2Id}}/notifications",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{user2Id}}",
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "mark notification read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('isRead', () => pm.expect(pm.response.json().isRead).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{notifUrl}}/notifications/{{notificationId}}/read",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            }
+          }
+        },
+        {
+          "name": "reminders_sent_total metric",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('counter exposed', () => pm.expect(pm.response.text()).to.match(/reminders_sent_total\\{[^}]*\\} [1-9]/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{notifUrl}}/metrics",
+              "host": [
+                "{{notifUrl}}"
+              ],
+              "path": [
+                "metrics"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Finish + cleanup",
+      "item": [
+        {
+          "name": "task due-soon includes task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = Number(pm.collectionVariables.get('taskId'));",
+                  "      pm.test('listed', () => pm.expect(pm.response.json().map((t) => t.id)).to.include(id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/due-soon?hours=24",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "due-soon"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "move task to done",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "      pm.test('done', () => pm.expect(pm.response.json().status).to.eql('done'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{taskId}}/status",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"done\"\n}"
+            }
+          }
+        },
+        {
+          "name": "done task no longer due-soon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = Number(pm.collectionVariables.get('taskId'));",
+                  "      pm.test('not listed', () => pm.expect(pm.response.json().map((t) => t.id)).to.not.include(id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/due-soon?hours=24",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "due-soon"
+              ],
+              "query": [
+                {
+                  "key": "hours",
+                  "value": "24"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "invalid status -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{taskId}}/status",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{taskId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"later\"\n}"
+            }
+          }
+        },
+        {
+          "name": "create throwaway task",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.raw = JSON.stringify({ teamId: Number(pm.collectionVariables.get('teamId')), title: 'Throwaway' });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "      pm.collectionVariables.set('tmpTaskId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamId\": \"{{teamId}}\",\n  \"title\": \"Throwaway\"\n}"
+            }
+          }
+        },
+        {
+          "name": "delete throwaway task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{tmpTaskId}}",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{tmpTaskId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "deleted task -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{taskUrl}}/tasks/{{tmpTaskId}}",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{tmpTaskId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "tasks without token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{taskUrl}}/tasks?teamId={{teamId}}",
+              "host": [
+                "{{taskUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "teamId",
+                  "value": "{{teamId}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

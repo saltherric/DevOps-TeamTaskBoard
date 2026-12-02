@@ -7,7 +7,9 @@ function errorHandler(err, req, res, next) {
     return res.status(400).json({ error: 'invalid JSON body' });
   }
   const status = err.status || 500;
-  if (status >= 500) {
+  if (err.logged) {
+    // dependency failures were already logged once with the target service
+  } else if (status >= 500) {
     log.error(err.message || 'internal error', { status, stack: err.stack, ...(err.details || {}) });
   } else {
     log.warn(err.message, { status });

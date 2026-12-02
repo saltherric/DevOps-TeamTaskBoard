@@ -23,11 +23,40 @@ docs/                     architecture, progress, decisions, report
 
 ## Run locally
 
-> Filled in during Phase 3 (Docker Compose).
+Needs Docker Desktop (Engine running). No `.env` is required for local use: Compose has dev defaults.
 
 ```bash
-cp .env.example .env      # then edit values
-docker compose up --build -d
+git clone https://github.com/saltherric/DevOps-Project-.git && cd DevOps-Project-
+docker compose up --build -d        # 3 services + 3 Postgres, migrations run on start
+docker compose ps                   # wait until all 6 are "healthy"
+npx newman run postman/team-task-board.postman_collection.json   # full demo flow, 55 assertions
+```
+
+To override settings (JWT secret, DB password, reminder schedule), copy `.env.example` to `.env`
+and edit it. Stop with `docker compose down` (add `-v` to also delete the databases).
+
+Run one service's unit tests: `cd services/task-service && npm ci && npm test`.
+
+### Environment variables
+
+| Variable | Used by | Default (Compose) |
+|---|---|---|
+| `JWT_SECRET` | all | `dev-secret-change-me` (set a real one in production) |
+| `DATABASE_URL` | each service, its own DB | `postgresql://postgres:postgres@<svc>-db:5432/<svc>_db` |
+| `USER_SERVICE_URL` / `TASK_SERVICE_URL` / `NOTIFICATION_SERVICE_URL` | callers | `http://<service>:<port>` |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Postgres + services | `postgres` / `postgres` |
+| `REMINDER_CRON` / `REMINDER_WINDOW_HOURS` | notification | `0 * * * *` / `24` |
+| `LOG_LEVEL` | all | `info` |
+| `HTTP_TIMEOUT_MS` | task, notification | `3000` |
+| `DOCKERHUB_USERNAME` / `IMAGE_TAG` | compose image names | `iamsansan` / `latest` |
+
+### Demo: dependency failure
+
+```bash
+docker compose stop user-service
+# PATCH /tasks/:id/assign now returns 503 {"error":"user-service unavailable"}
+docker compose logs task-service | grep '"level":"error"'   # one line: dependency failed, target user-service, requestId
+docker compose start user-service
 ```
 
 ## Links

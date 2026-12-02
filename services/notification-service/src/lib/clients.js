@@ -18,7 +18,9 @@ function dependencyFailed(log, target, err) {
     url: err.config && err.config.url,
     reason: err.code || (err.response && `HTTP ${err.response.status}`) || err.message,
   });
-  return new HttpError(503, `${target} unavailable`);
+  const httpErr = new HttpError(503, `${target} unavailable`);
+  httpErr.logged = true; // already logged above; the error handler must not log it again
+  return httpErr;
 }
 
 // Notification -> Task: unfinished, assigned tasks due within `hours`.
