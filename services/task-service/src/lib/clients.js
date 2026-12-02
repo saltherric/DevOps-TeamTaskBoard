@@ -17,7 +17,9 @@ function dependencyFailed(req, target, err) {
     url: err.config && err.config.url,
     reason: err.code || (err.response && `HTTP ${err.response.status}`) || err.message,
   });
-  return new HttpError(503, `${target} unavailable`);
+  const httpErr = new HttpError(503, `${target} unavailable`);
+  httpErr.logged = true; // already logged above; the error handler must not log it again
+  return httpErr;
 }
 
 // Task -> User: is userId a member of teamId? Returns the membership or null.

@@ -19,9 +19,19 @@
 - 2026-12-02 · notification · Dedupe = skip a task if any `reminder` row exists for it, plus an in-process "already running" guard · why: matches spec, simple · alternative: partial unique index on (task_id) where type='reminder'
 - 2026-12-02 · notification · Users can read/mark only their own notifications (403 otherwise); service tokens can act for anyone · why: privacy · alternative: open to any logged-in user
 - 2026-12-02 · process · Phase 2 wiring (env URLs, membership call, notify-after-assign, cron, 503 + error log, X-Request-Id forwarding) was built into the services during Phase 1, so Phase 2 is just its check · why: writing the clients once avoided throwaway stubs; the axios mocks cover them in unit tests · alternative: stub calls in Phase 1 and rewrite in Phase 2
+- 2026-12-02 · docker · Single-stage `node:20-alpine` + `openssl`, `npm ci --omit=dev`, `prisma generate` at build, non-root `node` user, HEALTHCHECK via busybox `wget` · why: simple, cached dependency layer, small attack surface · alternative: multi-stage build / debian-slim
+- 2026-12-02 · docker · `docker-entrypoint.sh` runs `prisma migrate deploy` then `exec "$@"`, CMD stays `["node","src/index.js"]` · why: migrations on every start; exec makes node PID 1 so SIGTERM triggers graceful shutdown · alternative: a separate migrate container
+- 2026-12-02 · docker · Prisma CLI moved from devDependencies to dependencies · why: the container needs it at startup for `migrate deploy` · alternative: migrations from CI or a one-off job
+- 2026-12-02 · compose · Dev defaults for every variable (`${VAR:-default}`) and no DB ports published · why: `docker compose up` works from a fresh clone with no .env; databases are reachable only by their own service · alternative: required .env
+- 2026-12-02 · compose · Services don't `depends_on` each other, only on their own healthy DB · why: each service starts independently; a missing dependency is a 503, not a boot failure · alternative: chain depends_on
+- 2026-12-02 · testing · Postman collection generated from a small script, unique emails per run (timestamp + random) · why: newman can be rerun against the same DB without 409s · alternative: reset DBs before each run
+- 2026-12-02 · tooling · Haysan asked for fewer permission prompts: `rm -rf` moved to allow; moving `gh pr merge` to allow was blocked by the Claude Code auto-mode classifier, so merges still prompt until Haysan edits settings himself · why: speed up the PR loop · alternative: keep all prompts
 
 ## Problems & fixes
 
 - 2026-12-02 · Local git identity was a placeholder (`Your Name`) · fix: Haysan sets it himself; no commits until then.
 - 2026-12-02 · PR #1 blocked: `main` ruleset requires checks `build`/`test`/`lint` before any CI exists · fix: owner removes required checks until Phase 4, then re-adds real job names. Meanwhile Phase 1 is stacked on `chore/repo-setup`.
 - 2026-12-02 · Metrics route label for `POST /teams` came out as `/teams/` · fix: strip the trailing slash so dashboards group routes cleanly.
+- 2026-12-02 · 503 demo logged two error lines (clean `dependency failed` + a stack trace from the error handler) · fix: mark the 503 as already logged so the trace is one clean line; unit test asserts exactly one error log.
+- 2026-12-02 · In Docker, a stopped service's hostname stops resolving, so the call fails by timeout (ECONNABORTED, ~3 s) instead of ECONNREFUSED · fix: none needed; 3 s `HTTP_TIMEOUT_MS` keeps the 503 fast enough for the demo.
+- 2026-12-02 · Images are ~640 MB, mostly the Prisma CLI + engines needed for `migrate deploy` · fix: accepted for now; could slim later with a multi-stage build.

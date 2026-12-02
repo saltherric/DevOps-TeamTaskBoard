@@ -149,6 +149,7 @@ describe('PATCH /tasks/:id/assign', () => {
     expect(res.body.error).toBe('user-service unavailable');
     const childLog = errorSpy.mock.results[0].value;
     expect(childLog.error).toHaveBeenCalledWith('dependency failed', expect.objectContaining({ target: 'user-service' }));
+    expect(childLog.error).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
   });
 

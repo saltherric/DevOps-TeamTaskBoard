@@ -41,7 +41,9 @@
       "Bash(git remote -v)",
       "Bash(git rebase *)",
       "Bash(where *)",
-      "Bash(which *)"
+      "Bash(which *)",
+      "Bash(gh pr merge *)",
+      "Bash(rm -rf *)"
     ],
     "ask": [
       "Bash(gh pr merge *)",
@@ -55,7 +57,6 @@
       "Bash(docker system prune *)",
       "Bash(git push origin main*)",
       "Bash(git reset --hard *)",
-      "Bash(rm -rf *)",
       "Bash(winget *)",
       "Bash(ssh-keygen *)"
     ],
