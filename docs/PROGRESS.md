@@ -43,10 +43,10 @@
 - [x] Loki has logs from all services; 503 error trace rehearsed (locally and on the VM)
 - [x] Postman collection in repo
 - [x] Report links ready, screenshots in place
-## Extra — HTTPS gateway         [ ]
+## Extra — HTTPS gateway         [x]
 - [x] Caddy gateway (`deploy/Caddyfile`, `deploy/docker-compose.gateway.yml`), Grafana under `/grafana`, VM ports bound to 127.0.0.1
 - [x] Local check: routes, /metrics 404, HTTP→HTTPS 308, Grafana assets, newman direct 55/55 and via gateway 54/54, demo.sh via gateway
-- [ ] Deploy and check https://teamtaskboard.duckdns.org/ with a real Let's Encrypt certificate; then close 3000–3003 in the security group
+- [x] Deployed (PR #13): Let's Encrypt certificate valid, newman 54/54 and demo.sh pass via HTTPS; security group now only 22/80/443
 ## Environment check (2026-12-02)
 - ⚠️ node v26.14.0 locally — Haysan approved keeping it; Docker images and CI pin Node 20 · ✅ npm 11.21.3
 - ✅ git 2.56.1 · ✅ gh 2.106.0, logged in as Haysansan (repo, workflow scopes)
