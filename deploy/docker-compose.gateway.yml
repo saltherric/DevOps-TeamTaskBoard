@@ -1,0 +1,26 @@
+# HTTPS gateway. Added on top of the app compose file (and the monitoring file on the VM):
+#   VM:     COMPOSE_FILE=docker-compose.yml:docker-compose.monitoring.yml:deploy/docker-compose.gateway.yml
+#   Local:  DOMAIN=localhost docker compose -f docker-compose.yml -f deploy/docker-compose.gateway.yml up -d
+# Relative paths resolve from the first compose file's folder, so the Caddyfile is ./deploy/Caddyfile in both cases.
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN (e.g. teamtaskboard.duckdns.org or localhost)}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # certificates: keep them so restarts don't request new ones
+      - caddy-config:/config
+    depends_on:
+      - user-service
+      - task-service
+      - notification-service
+
+volumes:
+  caddy-data:
+  caddy-config:

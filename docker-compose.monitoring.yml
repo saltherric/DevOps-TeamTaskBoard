@@ -1,6 +1,7 @@
 # Monitoring stack. Always run together with the app compose file so both share one network:
 #   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
-# On the VM, COMPOSE_FILE in .env does this automatically.
+# On the VM, COMPOSE_FILE in .env does this automatically, and MONITORING_BIND=127.0.0.1 keeps these ports
+# off the internet (Grafana is reached through the HTTPS gateway at /grafana).
 
 services:
   prometheus:
@@ -14,7 +15,7 @@ services:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "9090:9090"
+      - "${MONITORING_BIND:-0.0.0.0}:9090:9090"
 
   loki:
     image: grafana/loki:3.7.11
@@ -24,7 +25,7 @@ services:
       - ./observability/loki-config.yml:/etc/loki/loki-config.yml:ro
       - loki-data:/loki
     ports:
-      - "3100:3100"
+      - "${MONITORING_BIND:-0.0.0.0}:3100:3100"
 
   promtail:
     image: grafana/promtail:3.6.11
@@ -46,6 +47,9 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/team-task-board.json
+      # Behind the gateway Grafana lives at https://<domain>/grafana/ (set on the VM); locally at http://localhost:3000/
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GRAFANA_SUB_PATH:-false}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_NEWS_NEWS_FEED_ENABLED: "false"
     volumes:
@@ -53,7 +57,7 @@ services:
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "${MONITORING_BIND:-0.0.0.0}:3000:3000"
     depends_on:
       - prometheus
       - loki

@@ -1,7 +1,7 @@
 # Team Task Board — DevOps Project Report
 
-**Repository:** https://github.com/saltherric/DevOps-TeamTaskBoard · **Live API:** http://54.206.138.159:3001/health ·
-**Grafana:** http://54.206.138.159:3000 · **Images:** https://hub.docker.com/u/iamsansan
+**Repository:** https://github.com/saltherric/DevOps-TeamTaskBoard · **Live API:** https://teamtaskboard.duckdns.org/user/health ·
+**Grafana:** https://teamtaskboard.duckdns.org/grafana/ · **Images:** https://hub.docker.com/u/iamsansan
 
 ## 1. Problem and users
 
@@ -26,7 +26,7 @@ application small and spent most of the effort on making the delivery pipeline c
 
 **Left out (stretch goals), and why:** a web front-end (the grade is about the pipeline, and Postman plus a demo
 script show every feature), email or push delivery (notifications are stored and read through the API), editing
-or deleting teams, HTTPS with a domain name, and Kubernetes. One VM with Docker Compose is enough for three small
+or deleting teams, and Kubernetes. One VM with Docker Compose is enough for three small
 services and is much easier to explain and debug in six weeks.
 
 ## 3. Architecture
@@ -75,6 +75,8 @@ next 24 hours, skips tasks that already have a reminder, looks up each assignee'
 | node-cron | In-process hourly job, no extra container | A separate scheduler service |
 | Jest + Supertest | Test the Express app without opening a port; easy mocks | Mocha + Chai |
 | Docker + Compose | Same stack on laptop, CI and VM | Kubernetes (too much for one VM) |
+| Caddy (HTTPS gateway) | One public address, automatic Let's Encrypt certificates, a short config | nginx + certbot (more moving parts) |
+| DuckDNS | Free hostname pointing at the VM, needed for a real certificate | A paid domain |
 | GitHub Actions | Built into the repo, free for public repos, matrix builds | Jenkins (needs its own server) |
 | Docker Hub | Free public registry, simple login action | GitHub Container Registry |
 | AWS EC2 | Free plan with $100 credit was available to us | DigitalOcean, GCP (no working credits) |
@@ -122,7 +124,7 @@ start-up failure. No database port is published, and every variable has a develo
 `docker compose up --build -d` works from a fresh clone with no `.env` file. We tested exactly that before merging.
 
 ![docker compose ps on the VM](screenshots/10-vm-docker-compose-ps.png)
-*Figure 1. `docker compose ps` on the VM: 11 containers; the three app services run the image tagged with commit
+*Figure 1. `docker compose ps` on the VM (before the HTTPS gateway was added): 11 containers; the three app services run the image tagged with commit
 `a76cca4…` and report `(healthy)`.*
 
 ![Image layers on Docker Hub](screenshots/11-docker-hub-image-layers.png)
@@ -169,8 +171,16 @@ so the address survives a stop and start. About $25 a month is well inside the c
 Docker Engine and the Compose plugin from Docker's apt repository, a 2 GB swap file (the full stack with monitoring
 uses about 1 GB of RAM), and Docker log rotation so logs cannot fill the disk.
 
-The **firewall** is the AWS security group: ports 22 (SSH, key-only), 3001–3003 (the services) and 3000 (Grafana)
-are open; database, Prometheus and Loki ports are closed. On the server, `docker-compose.yml` uses only images from
+**One HTTPS entrance.** A Caddy container is the only public way in: `https://teamtaskboard.duckdns.org` (a free DuckDNS
+hostname pointing at the Elastic IP). Caddy obtains and renews a Let's Encrypt certificate by itself, redirects
+`http://` to `https://`, and routes by path prefix: `/user/…` to user-service, `/task/…` to task-service,
+`/notification/…` to notification-service and `/grafana/` to Grafana. It answers 404 for any `/metrics` path, so
+internal numbers stay internal (Prometheus still scrapes them inside Docker). The services, Grafana, Prometheus and
+Loki are bound to `127.0.0.1` on the VM and are not reachable from the internet. We used path prefixes rather than one
+merged API because `/users/:id` belongs to user-service while `/users/:id/notifications` belongs to
+notification-service; with prefixes the routing stays one rule per service and the Postman collection runs unchanged.
+
+The **firewall** is the AWS security group: only ports 22 (SSH, key-only), 80 and 443 (the gateway) are open. On the server, `docker-compose.yml` uses only images from
 Docker Hub and never builds. The production `.env` (database password, JWT secret, Grafana password) was generated
 on the VM with `openssl rand`, is readable only by its owner, and has never left the server.
 
@@ -276,15 +286,16 @@ notification, reminder sent once and skipped on the second run, task done.*
 | Repository | https://github.com/saltherric/DevOps-TeamTaskBoard |
 | CI/CD runs | https://github.com/saltherric/DevOps-TeamTaskBoard/actions |
 | Docker Hub | https://hub.docker.com/r/iamsansan/user-service · https://hub.docker.com/r/iamsansan/task-service · https://hub.docker.com/r/iamsansan/notification-service |
-| Deployed services | http://54.206.138.159:3001/health · http://54.206.138.159:3002/health · http://54.206.138.159:3003/health |
-| Grafana (read-only) | http://54.206.138.159:3000 |
+| Deployed services | https://teamtaskboard.duckdns.org/user/health · https://teamtaskboard.duckdns.org/task/health · https://teamtaskboard.duckdns.org/notification/health |
+| Grafana (read-only) | https://teamtaskboard.duckdns.org/grafana/ |
+| Gateway index | https://teamtaskboard.duckdns.org/ |
 | Postman collection | `postman/team-task-board.postman_collection.json` |
 
 ---
 
 ## Appendix: Presenter cheat sheet
 
-**10-minute demo order** (run `PAUSE=1 HOST=54.206.138.159 bash scripts/demo.sh` in Git Bash, Grafana open beside it)
+**10-minute demo order** (run `PAUSE=1 BASE=https://teamtaskboard.duckdns.org bash scripts/demo.sh` in Git Bash, Grafana open beside it)
 
 | Time | Step | Show |
 |---|---|---|
@@ -310,6 +321,8 @@ notification, reminder sent once and skipped on the second run, task done.*
 - *How does a commit reach production?* PR → tests and e2e (required) → merge → images pushed as `latest` and `<sha>` → deploy
   job SSHes to the VM → `IMAGE_TAG=<sha> docker compose pull && up -d` → migrations run on start.
 - *How do you roll back?* `IMAGE_TAG=<older sha> docker compose up -d` on the VM, or revert the commit and merge.
+- *Is traffic encrypted?* Yes: everything goes through the Caddy gateway over HTTPS with a Let's Encrypt
+  certificate; `http://` is redirected, and only ports 22, 80 and 443 are open.
 - *Where are the secrets?* GitHub Actions secrets for the pipeline; a `.env` generated on the VM for production.
   Nothing secret is in Git.
 - *How do you trace one request?* Every service logs and forwards `X-Request-Id`; filter Loki by `requestId`.
@@ -317,8 +330,8 @@ notification, reminder sent once and skipped on the second run, task done.*
 - *Why not Kubernetes?* One small VM and three services: Compose gives the same container workflow with far less to
   run and explain.
 
-**Key numbers:** 3 services · 3 databases · 11 containers on the VM · 51 unit tests · 55 Postman assertions ·
+**Key numbers:** 3 services · 3 databases · 12 containers on the VM · 51 unit tests · 55 Postman assertions ·
 8 pipeline jobs · t3.small, 2 GB RAM + 2 GB swap · ~241 ms average latency from Cambodia · ~$25/month on $100 credit.
 
-**URLs:** API http://54.206.138.159:3001/health · Grafana http://54.206.138.159:3000 ·
+**URLs:** API https://teamtaskboard.duckdns.org/user/health · Grafana https://teamtaskboard.duckdns.org/grafana/ ·
 Repo https://github.com/saltherric/DevOps-TeamTaskBoard · Docker Hub https://hub.docker.com/u/iamsansan
