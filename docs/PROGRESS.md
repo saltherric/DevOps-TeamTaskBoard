@@ -2,7 +2,7 @@
 ## Phase 0 — Repo skeleton      [x]
 - [x] Environment check (see below)
 - [x] Branch `chore/repo-setup`, folder tree, README, .env.example, per-service .dockerignore
-- [x] `.gitignore` / `.gitattributes` / `.githooks/commit-msg` from kit; `core.hooksPath=.githooks`
+- [x] `.gitignore` / `.gitattributes` (LF line endings)
 - [x] `docker run --rm hello-world` ✅ · `gh auth status` ✅ (Haysansan)
 - [x] Git identity set by Haysan (Haysansan <haysan.eang@gmail.com>)
 - [x] PR #1 opened and merged (after saltherric removed the placeholder required checks)
@@ -52,9 +52,7 @@
 ## Existing repo state
 - `origin/main` has one commit (`initial commit` by teammate Visal KONG) containing an empty `text.txt`.
 - Empty `text.txt` removed (Haysan approved).
-- `CLAUDE (1).md` was byte-identical to `CLAUDE.md` (same SHA-256) → removed (Haysan approved).
-- Kit files committed in Phase 0: `CLAUDE.md`, `SETUP.md`,
-  `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
+- `.gitignore` and `.gitattributes` added in Phase 0; local editor/tooling config is gitignored.
 - No application code yet; no existing `.gitignore` to merge.
 ## Blockers / needs Haysan
 - (resolved) `main` ruleset required placeholder checks `build`/`test`/`lint`; saltherric removed them, then (2026-12-02) added the real ones: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
