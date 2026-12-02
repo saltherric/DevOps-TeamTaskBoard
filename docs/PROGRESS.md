@@ -5,8 +5,9 @@
 - [x] `.gitignore` / `.gitattributes` / `.githooks/commit-msg` from kit; `core.hooksPath=.githooks`
 - [x] `docker run --rm hello-world` ✅ · `gh auth status` ✅ (Haysansan)
 - [x] Git identity set by Haysan (Haysansan <haysan.eang@gmail.com>)
-- [ ] PR opened
+- [x] PR opened: #1 (merge blocked by ruleset, see Blockers)
 ## Phase 1 — Services alone     [ ] user [ ] task [ ] notification
+- [x] user-service: Prisma schema + init migration, all endpoints, JWT, metrics, logs; `npm test` 19/19; curl flow OK (branch `feature/user-service`)
 ## Phase 2 — Connected          [ ]
 ## Phase 3 — Containerized      [ ]
 ## Phase 4 — CI/CD              [ ]
@@ -27,6 +28,6 @@
   `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
 - No application code yet; no existing `.gitignore` to merge.
 ## Blockers / needs Haysan
--
+- `main` ruleset requires status checks `build`, `test`, `lint` that no workflow reports yet, so PRs can't merge. Haysan asked saltherric to remove them until Phase 4.
 ## Links
 - Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: iamsansan/* | VM: | Grafana:

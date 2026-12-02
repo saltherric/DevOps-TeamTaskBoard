@@ -4,7 +4,15 @@
 - 2026-12-02 · docker · Per-service `.dockerignore` also excludes `Dockerfile`/`.git` besides node_modules, .env, coverage, tests · why: smaller build context, no secrets in image · alternative: one root .dockerignore
 - 2026-12-02 · tooling · Keep Node v26 on the laptop, pin Node 20 in Docker + CI · why: what ships is Node 20; avoids reinstall · alternative: install Node 20 locally
 - 2026-12-02 · tooling · Narrow Claude deny rule `Read(./.env.*)` to named files · why: it also blocked `.env.example` · alternative: write .env.example by hand
+- 2026-12-02 · user · Pin Prisma 6.19.3 · why: npm `latest` is an 8.0 release candidate; v6 is stable, CommonJS-friendly, keeps `url = env("DATABASE_URL")` in the schema · alternative: Prisma 7/8 (driver adapters + prisma.config.ts)
+- 2026-12-02 · user · Integer autoincrement IDs · why: readable demo (user 1, team 1), simple URLs · alternative: UUIDs
+- 2026-12-02 · testing · Unit tests mock the Prisma client with jest.mock · why: tests run with no DB, so CI is fast and simple; real DB is covered by curl and the Postman/newman run · alternative: Postgres service container in CI
+- 2026-12-02 · user · Only a team lead can add members; duplicate email / member returns 409 · why: basic authorization, clear errors · alternative: anyone in the team can add
+- 2026-12-02 · tooling · npm 11 blocks dependency install scripts by default; approved only prisma, @prisma/client, @prisma/engines, bcrypt (`allowScripts` in package.json) · why: Prisma needs its engine download · alternative: `--ignore-scripts=false` globally
+- 2026-12-02 · user · Prisma `binaryTargets` adds `linux-musl-openssl-3.0.x` · why: the Docker image is node:20-alpine · alternative: debian-slim base image
 
 ## Problems & fixes
 
 - 2026-12-02 · Local git identity was a placeholder (`Your Name`) · fix: Haysan sets it himself; no commits until then.
+- 2026-12-02 · PR #1 blocked: `main` ruleset requires checks `build`/`test`/`lint` before any CI exists · fix: owner removes required checks until Phase 4, then re-adds real job names. Meanwhile Phase 1 is stacked on `chore/repo-setup`.
+- 2026-12-02 · Metrics route label for `POST /teams` came out as `/teams/` · fix: strip the trailing slash so dashboards group routes cleanly.
