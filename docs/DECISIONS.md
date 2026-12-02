@@ -10,6 +10,10 @@
 - 2026-12-02 · user · Only a team lead can add members; duplicate email / member returns 409 · why: basic authorization, clear errors · alternative: anyone in the team can add
 - 2026-12-02 · tooling · npm 11 blocks dependency install scripts by default; approved only prisma, @prisma/client, @prisma/engines, bcrypt (`allowScripts` in package.json) · why: Prisma needs its engine download · alternative: `--ignore-scripts=false` globally
 - 2026-12-02 · user · Prisma `binaryTargets` adds `linux-musl-openssl-3.0.x` · why: the Docker image is node:20-alpine · alternative: debian-slim base image
+- 2026-12-02 · task · Assign = save assignee, then POST notification; if the notification call fails, roll the assignee back and return 503 · why: no silent "assigned but never notified" state · alternative: keep the assignment and retry notifications later (needs a queue)
+- 2026-12-02 · task · Every task read/write checks the caller's membership via user-service · why: team data stays private; also makes the 503 demo work from any endpoint · alternative: trust teamId from the client
+- 2026-12-02 · task · `/tasks/due-soon` only returns tasks with an assignee, due between now and now+N hours, not `done` · why: a reminder needs someone to remind · alternative: include overdue tasks
+- 2026-12-02 · task · Internal HTTP calls time out after 3 s (`HTTP_TIMEOUT_MS`) · why: a hung dependency becomes a fast 503 instead of a hung request · alternative: axios default (no timeout)
 
 ## Problems & fixes
 
