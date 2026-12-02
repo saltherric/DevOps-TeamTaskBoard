@@ -1,0 +1,32 @@
+# Progress
+## Phase 0 — Repo skeleton      [ ]
+- [x] Environment check (see below)
+- [x] Branch `chore/repo-setup`, folder tree, README, .env.example, per-service .dockerignore
+- [x] `.gitignore` / `.gitattributes` / `.githooks/commit-msg` from kit; `core.hooksPath=.githooks`
+- [x] `docker run --rm hello-world` ✅ · `gh auth status` ✅ (Haysansan)
+- [x] Git identity set by Haysan (Haysansan <haysan.eang@gmail.com>)
+- [ ] PR opened
+## Phase 1 — Services alone     [ ] user [ ] task [ ] notification
+## Phase 2 — Connected          [ ]
+## Phase 3 — Containerized      [ ]
+## Phase 4 — CI/CD              [ ]
+## Phase 5 — Cloud deploy       [ ]
+## Phase 6 — Observability      [ ]
+## Phase 7 — Demo + docs        [ ]
+## Environment check (2026-12-02)
+- ⚠️ node v26.14.0 locally — Haysan approved keeping it; Docker images and CI pin Node 20 · ✅ npm 11.21.3
+- ✅ git 2.56.1 · ✅ gh 2.106.0, logged in as Haysansan (repo, workflow scopes)
+- ✅ docker 29.9.2 · ✅ compose v5.6.1 · ✅ docker info
+- ✅ git identity Haysansan / haysan.eang@gmail.com (fixed by Haysan; was a placeholder)
+- ✅ remote → saltherric/DevOps-Project- · ✅ viewerPermission WRITE
+## Existing repo state
+- `origin/main` has one commit (`initial commit` by teammate Visal KONG) containing an empty `text.txt`.
+- Empty `text.txt` removed (Haysan approved).
+- `CLAUDE (1).md` was byte-identical to `CLAUDE.md` (same SHA-256) → removed (Haysan approved).
+- Kit files committed in Phase 0: `CLAUDE.md`, `SETUP.md`,
+  `.claude/settings.json`, `.gitignore`, `.gitattributes`, `.githooks/commit-msg`.
+- No application code yet; no existing `.gitignore` to merge.
+## Blockers / needs Haysan
+-
+## Links
+- Repo: https://github.com/saltherric/DevOps-Project- | Docker Hub: iamsansan/* | VM: | Grafana:
