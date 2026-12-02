@@ -3,7 +3,6 @@
 - 2026-12-02 · repo · Keep kit `.gitignore` as-is (repo had none to merge) · why: covers node, env, keys, coverage · alternative: GitHub Node template
 - 2026-12-02 · docker · Per-service `.dockerignore` also excludes `Dockerfile`/`.git` besides node_modules, .env, coverage, tests · why: smaller build context, no secrets in image · alternative: one root .dockerignore
 - 2026-12-02 · tooling · Keep Node v26 on the laptop, pin Node 20 in Docker + CI · why: what ships is Node 20; avoids reinstall · alternative: install Node 20 locally
-- 2026-12-02 · tooling · Narrow Claude deny rule `Read(./.env.*)` to named files · why: it also blocked `.env.example` · alternative: write .env.example by hand
 - 2026-12-02 · user · Pin Prisma 6.19.3 · why: npm `latest` is an 8.0 release candidate; v6 is stable, CommonJS-friendly, keeps `url = env("DATABASE_URL")` in the schema · alternative: Prisma 7/8 (driver adapters + prisma.config.ts)
 - 2026-12-02 · user · Integer autoincrement IDs · why: readable demo (user 1, team 1), simple URLs · alternative: UUIDs
 - 2026-12-02 · testing · Unit tests mock the Prisma client with jest.mock · why: tests run with no DB, so CI is fast and simple; real DB is covered by curl and the Postman/newman run · alternative: Postgres service container in CI
@@ -25,7 +24,6 @@
 - 2026-12-02 · compose · Dev defaults for every variable (`${VAR:-default}`) and no DB ports published · why: `docker compose up` works from a fresh clone with no .env; databases are reachable only by their own service · alternative: required .env
 - 2026-12-02 · compose · Services don't `depends_on` each other, only on their own healthy DB · why: each service starts independently; a missing dependency is a 503, not a boot failure · alternative: chain depends_on
 - 2026-12-02 · testing · Postman collection generated from a small script, unique emails per run (timestamp + random) · why: newman can be rerun against the same DB without 409s · alternative: reset DBs before each run
-- 2026-12-02 · tooling · Haysan asked for fewer permission prompts: `rm -rf` moved to allow; moving `gh pr merge` to allow was blocked by the Claude Code auto-mode classifier, so merges still prompt until Haysan edits settings himself · why: speed up the PR loop · alternative: keep all prompts
 - 2026-12-02 · ci · Jobs: `test` (matrix of 3 services, unit tests + `prisma validate`) → `e2e` (compose up --wait + newman) → `build-push` (matrix, main only) → `deploy` (main only) · why: every PR proves the whole stack works, not just units · alternative: only unit tests before pushing images
 - 2026-12-02 · ci · No Postgres service container in `test` · why: unit tests mock Prisma; the real DB path is covered by the e2e job · alternative: Postgres service container + integration tests
 - 2026-12-02 · ci · Image tags `latest` + full commit SHA; deploy pins `IMAGE_TAG=<sha>` · why: `latest` for convenience, SHA for exact rollback and traceability · alternative: semver tags

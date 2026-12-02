@@ -41,3 +41,9 @@ desktop.ini
 !.vscode/extensions.json
 .idea/
 *.swp
+
+# Local-only tooling (used by one developer, not part of the project)
+.claude/
+CLAUDE.md
+SETUP.md
+.githooks/
