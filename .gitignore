@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Secrets / env (keep .env.example committed)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+ttb_deploy*
+
+# Test & coverage
+coverage/
+.nyc_output/
+junit.xml
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Build output
+dist/
+build/
+
+# Local data / Docker volumes mounted to disk
+data/
+pgdata/
+*.sqlite
+
+# Claude Code personal settings (shared .claude/settings.json stays committed)
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
