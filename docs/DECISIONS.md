@@ -26,6 +26,12 @@
 - 2026-12-02 · compose · Services don't `depends_on` each other, only on their own healthy DB · why: each service starts independently; a missing dependency is a 503, not a boot failure · alternative: chain depends_on
 - 2026-12-02 · testing · Postman collection generated from a small script, unique emails per run (timestamp + random) · why: newman can be rerun against the same DB without 409s · alternative: reset DBs before each run
 - 2026-12-02 · tooling · Haysan asked for fewer permission prompts: `rm -rf` moved to allow; moving `gh pr merge` to allow was blocked by the Claude Code auto-mode classifier, so merges still prompt until Haysan edits settings himself · why: speed up the PR loop · alternative: keep all prompts
+- 2026-12-02 · ci · Jobs: `test` (matrix of 3 services, unit tests + `prisma validate`) → `e2e` (compose up --wait + newman) → `build-push` (matrix, main only) → `deploy` (main only) · why: every PR proves the whole stack works, not just units · alternative: only unit tests before pushing images
+- 2026-12-02 · ci · No Postgres service container in `test` · why: unit tests mock Prisma; the real DB path is covered by the e2e job · alternative: Postgres service container + integration tests
+- 2026-12-02 · ci · Image tags `latest` + full commit SHA; deploy pins `IMAGE_TAG=<sha>` · why: `latest` for convenience, SHA for exact rollback and traceability · alternative: semver tags
+- 2026-12-02 · ci · Buildx with GitHub Actions cache (`type=gha`, per-service scope) · why: dependency layers reused between runs · alternative: no cache
+- 2026-12-02 · ci · `deploy` skips with a notice while the `VM_HOST` secret is empty · why: pipeline stays green before the VM exists (Phase 5) · alternative: add deploy only in Phase 5
+- 2026-12-02 · ci · Actions pinned to current majors (checkout v7, setup-node v7, buildx v4, login v4, build-push v7, ssh-action v1) · why: older majors run on deprecated Node runtimes · alternative: v4-era tags from tutorials
 
 ## Problems & fixes
 
