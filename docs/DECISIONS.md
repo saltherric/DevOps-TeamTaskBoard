@@ -58,7 +58,7 @@
 - 2026-12-02 · Metrics route label for `POST /teams` came out as `/teams/` · fix: strip the trailing slash so dashboards group routes cleanly.
 - 2026-12-02 · 503 demo logged two error lines (clean `dependency failed` + a stack trace from the error handler) · fix: mark the 503 as already logged so the trace is one clean line; unit test asserts exactly one error log.
 - 2026-12-02 · In Docker, a stopped service's hostname stops resolving, so the call fails by timeout (ECONNABORTED, ~3 s) instead of ECONNREFUSED · fix: none needed; 3 s `HTTP_TIMEOUT_MS` keeps the 503 fast enough for the demo.
-- 2026-12-02 · Images are ~640 MB, mostly the Prisma CLI + engines needed for `migrate deploy` · fix: accepted for now; could slim later with a multi-stage build.
+- 2026-12-02 · Images are ~640 MB unpacked (156 MB compressed on Docker Hub), mostly the Prisma CLI + engines needed for `migrate deploy` · fix: accepted for now; could slim later with a multi-stage build.
 - 2026-12-02 · AWS console has no region menu on Console Home; Singapore was "unavailable" · fix: Free plan accounts are pinned to one region (Sydney); stayed there.
 - 2026-12-02 · A Docker Hub token was typed on the command line in chat by mistake · fix: token revoked and replaced; secrets are now set only via `gh secret set` prompts / stdin.
 - 2026-12-02 · newman `--global-var` didn't override the collection's URLs (globals have lower precedence than collection variables) · fix: use `--env-var` to point the collection at the VM.
