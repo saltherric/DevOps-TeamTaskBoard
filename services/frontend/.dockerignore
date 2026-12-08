@@ -1,0 +1,5 @@
+Dockerfile
+.dockerignore
+dev-server.cjs
+README.md
+node_modules

@@ -69,6 +69,8 @@ jobs:
       - name: Gateway routing checks
         run: |
           set -e
+          curl -skf https://localhost/ | grep -q '<title>TeamTask</title>'
+          echo "frontend index ok"
           for s in user task notification; do
             curl -skf "https://localhost/$s/health" | grep -q '"status":"ok"'
             echo "/$s/health ok"
@@ -100,7 +102,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        service: [user-service, task-service, notification-service]
+        service: [user-service, task-service, notification-service, frontend]
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
