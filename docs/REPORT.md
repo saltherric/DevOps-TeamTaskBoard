@@ -1,6 +1,6 @@
 # Team Task Board — DevOps Project Report
 
-**Repository:** https://github.com/saltherric/DevOps-TeamTaskBoard · **Live API:** https://teamtaskboard.duckdns.org/user/health ·
+**Repository:** https://github.com/saltherric/DevOps-TeamTaskBoard · **Web app:** https://teamtaskboard.duckdns.org/ · **Live API:** https://teamtaskboard.duckdns.org/user/health ·
 **Grafana:** https://teamtaskboard.duckdns.org/grafana/ · **Images:** https://hub.docker.com/u/iamsansan
 
 ## 1. Problem and users
@@ -9,6 +9,7 @@ Small teams, such as student project groups or a few people in a club, often tra
 lost, nobody knows who owns what, and deadlines are remembered too late. Team Task Board is a small web API that
 fixes the basics: a team lead creates a team, adds members, creates tasks with a due date and assigns them. The
 assignee gets a notification when a task is assigned and a reminder when the deadline is less than 24 hours away.
+People use it through a small web app, TeamTask, or directly through the REST API.
 
 The users are team leads, who create teams and assign work, and team members, who see their notifications and move
 tasks from `todo` to `doing` to `done`. The course grades the DevOps workflow more than features, so we kept the
@@ -24,11 +25,13 @@ application small and spent most of the effort on making the delivery pipeline c
 - Notifications: an `assigned` notification on every assignment, an hourly `reminder` job that never sends the same
   task twice, and "mark as read".
 - Health and Prometheus metrics endpoints on every service; JSON logs with a request id.
+- A web frontend, TeamTask: register and log in, create teams and add members by email, a three-column task
+  board (`todo`, `doing`, `done`), notifications, and a button that runs the reminder job.
 
-**Left out (stretch goals), and why:** a web front-end (the grade is about the pipeline, and Postman plus a demo
-script show every feature), email or push delivery (notifications are stored and read through the API), editing
+**Left out (stretch goals), and why:** email or push delivery (notifications are stored and read through the API), editing
 or deleting teams, and Kubernetes. One VM with Docker Compose is enough for three small
-services and is much easier to explain and debug in six weeks.
+services and is much easier to explain and debug in six weeks. The web frontend also started as a stretch goal; it
+was added in the final iteration, once the pipeline was complete, through the same pull-request process.
 
 ## 3. Architecture
 
@@ -41,6 +44,7 @@ The system has three Node.js services. Each has **its own PostgreSQL 16 database
 | user-service | 3001 | user_db | users, teams, team members, JWT login |
 | task-service | 3002 | task_db | tasks and their status |
 | notification-service | 3003 | notification_db | notifications and the hourly reminder job |
+| frontend | 8080 (local only) | none | the TeamTask web app, served by nginx |
 
 **Why microservices with one database each?** Each service can be built, tested, deployed and restarted on its own,
 and a schema change in one database cannot break another service. It also makes the failure demo meaningful: when
@@ -58,6 +62,12 @@ one, so a single request can be followed through all three services' logs.
 **Assign flow.** task-service checks that both the caller and the assignee are team members, saves the assignee,
 then calls notification-service. If the notification call fails, task-service rolls the assignee back and returns
 `503`. This means a task is never "assigned but never notified".
+
+**Web frontend.** TeamTask is a single-page app in plain HTML, CSS and JavaScript modules, with no build step. It
+owns no data: it calls the three services through relative paths (`/user/…`, `/task/…`, `/notification/…`) and
+keeps the JWT in the browser. Locally its nginx container forwards those paths to the services; in production the
+Caddy gateway does the same, so the same files work in both places. To list a user's teams and a team's members it
+needed two read endpoints in user-service, `GET /teams` and `GET /teams/:id/members`.
 
 **Reminder flow.** Every hour (node-cron `0 * * * *`, or on demand through `POST /jobs/reminders/run`),
 notification-service signs a short-lived service JWT. It asks task-service for unfinished, assigned tasks due in the
@@ -85,6 +95,7 @@ next 24 hours, skips tasks that already have a reminder, looks up each assignee'
 | Winston (JSON) + Loki + Promtail | Structured logs searchable by `requestId`, light on memory | ELK (too heavy for 2 GB RAM) |
 | Grafana + cAdvisor | One place for metrics and logs; per-container CPU and memory | Separate tools per signal |
 | Postman + newman | The same collection runs by hand and in CI | Hand-written curl tests only |
+| Plain HTML/CSS/JS + nginx (frontend) | No build step or framework to learn; nginx serves the files and forwards API paths | React + Vite (a build toolchain for a few screens) |
 
 ## 5. How we built it (process)
 
@@ -102,13 +113,14 @@ squash merge. `main` was always deployable.
 | 5 Cloud deploy | The app runs on a public VM | `curl :3001/health` from a laptop; newman 55/55 on the VM |
 | 6 Observability | Metrics and logs explain a failure | Dashboard moves under load; Loki finds the 503 by `requestId` |
 | 7 Demo + docs | Repeatable demo, this report | `scripts/demo.sh` passes locally and on the VM |
+| Extra: web frontend | A browser client through the same pipeline | PR #16 merged; 9/9 jobs green; live at `/` |
 
 Every meaningful decision and every problem was written down in `docs/DECISIONS.md` as we went; this report is built
 from that log.
 
 ## 6. Containerization
 
-All three services share one Dockerfile pattern:
+All three API services share one Dockerfile pattern:
 
 - `node:20-alpine` plus `openssl` (needed by Prisma's engine on Alpine).
 - `package.json` and the lockfile are copied first and `npm ci --omit=dev` runs before the source is copied, so the
@@ -118,7 +130,10 @@ All three services share one Dockerfile pattern:
 - The container runs as the unprivileged `node` user, has a `HEALTHCHECK` on `/health`, and `.dockerignore` keeps
   `node_modules`, `.env`, tests and coverage out of the image.
 
-`docker-compose.yml` starts six containers. Each database has its own named volume and a `pg_isready` health check,
+The frontend image is simpler: `nginx:1.27-alpine` with the static files and an nginx config copied in, and a
+`HEALTHCHECK` on `/healthz`.
+
+`docker-compose.yml` starts seven containers: the three services, their three databases and the frontend. Each database has its own named volume and a `pg_isready` health check,
 and each service waits for its own database with `depends_on: condition: service_healthy`. Services use each
 other's Compose names as hostnames. Services do **not** wait for each other: a missing dependency is a 503, not a
 start-up failure. No database port is published, and every variable has a development default, so
@@ -139,8 +154,10 @@ The pipeline (`.github/workflows/ci-cd.yml`) has four jobs:
 1. **test** runs on every pull request and every push to `main`. A matrix runs the three services in parallel on
    Node 20: `npm ci`, `prisma validate`, then Jest. Prisma and the other services are mocked, so no database is needed.
 2. **e2e** builds the whole stack with `docker compose up --build --wait` and runs the Postman collection with newman.
-   This proves that the services, databases and inter-service calls work together, on every PR.
-3. **build-push** runs only on `main`. It logs in to Docker Hub and pushes each image twice: `latest` for
+   This proves that the services, databases and inter-service calls work together, on every PR. It also checks that
+   the gateway serves the frontend's home page.
+3. **build-push** runs only on `main`, as a matrix of four images: the three services and `iamsansan/frontend`. It
+   logs in to Docker Hub and pushes each image twice: `latest` for
    convenience and the full commit SHA for traceability and rollback. Buildx uses the GitHub Actions cache.
 4. **deploy** runs after build-push. It connects to the VM over SSH, downloads that commit's compose and monitoring
    files, and runs `IMAGE_TAG=<sha> docker compose pull && docker compose up -d`. The VM always runs exactly the
@@ -175,7 +192,7 @@ uses about 1 GB of RAM), and Docker log rotation so logs cannot fill the disk.
 **One HTTPS entrance.** A Caddy container is the only public way in: `https://teamtaskboard.duckdns.org` (a free DuckDNS
 hostname pointing at the Elastic IP). Caddy obtains and renews a Let's Encrypt certificate by itself, redirects
 `http://` to `https://`, and routes by path prefix: `/user/…` to user-service, `/task/…` to task-service,
-`/notification/…` to notification-service and `/grafana/` to Grafana. It answers 404 for any `/metrics` path, so
+`/notification/…` to notification-service, `/grafana/` to Grafana, and everything else to the frontend. It answers 404 for any `/metrics` path, so
 internal numbers stay internal (Prometheus still scrapes them inside Docker). The services, Grafana, Prometheus and
 Loki are bound to `127.0.0.1` on the VM and are not reachable from the internet. We used path prefixes rather than one
 merged API because `/users/:id` belongs to user-service while `/users/:id/notifications` belongs to
@@ -243,17 +260,19 @@ failed membership call. The labels show Promtail's `service` and `level`.*
 
 ## 10. Testing
 
-- **Unit and API tests:** 51 Jest + Supertest tests (user 19, task 19, notification 13). They cover every endpoint,
+- **Unit and API tests:** 59 Jest + Supertest tests (user 27, task 19, notification 13). They cover every endpoint,
   validation (400), auth (401), permissions (403), not found (404), duplicates (409), header forwarding, the 503 path
   with exactly one error log, the assign rollback, the due-soon route order, and the reminder dedupe. Prisma and
   axios are mocked, so the tests run in about a second and need no database.
-- **End-to-end:** the Postman collection runs the whole demo flow in 36 requests with 55 assertions: health,
-  register, login, team, membership, task, assign, notifications, reminder job twice, status, read, delete and error
+- **End-to-end:** the Postman collection runs the whole demo flow in 40 requests with 62 assertions (61 through
+  the gateway, where `/metrics` must return 404): health, register, login, team, team and member lists, membership, task, assign, notifications, reminder job twice, status, read, delete and error
   cases. It uses unique emails per run, so it can be repeated against the same database.
 - **In CI,** every pull request runs the unit tests for all three services and then the Postman collection against a
   freshly built Compose stack. A merge cannot publish images unless both pass.
 - **Manually,** `scripts/demo.sh` repeats the demo with curl against the laptop or the VM, including the failure
   and recovery steps.
+- **Frontend:** CI checks that the gateway serves the TeamTask page. Before merging, we ran the full stack with the
+  frontend and checked its pages, its nginx API forwarding and the 503 demo while user-service was stopped.
 
 ![Demo script, steps 0–8, against the VM](screenshots/02-demo-terminal-steps-0-8.png)
 *Figure 14. `PAUSE=1 HOST=54.206.138.159 bash scripts/demo.sh`: register, login, team, assign, `assigned`
@@ -286,10 +305,10 @@ notification, reminder sent once and skipped on the second run, task done.*
 |---|---|
 | Repository | https://github.com/saltherric/DevOps-TeamTaskBoard |
 | CI/CD runs | https://github.com/saltherric/DevOps-TeamTaskBoard/actions |
-| Docker Hub | https://hub.docker.com/r/iamsansan/user-service · https://hub.docker.com/r/iamsansan/task-service · https://hub.docker.com/r/iamsansan/notification-service |
+| Docker Hub | https://hub.docker.com/r/iamsansan/user-service · https://hub.docker.com/r/iamsansan/task-service · https://hub.docker.com/r/iamsansan/notification-service · https://hub.docker.com/r/iamsansan/frontend |
 | Deployed services | https://teamtaskboard.duckdns.org/user/health · https://teamtaskboard.duckdns.org/task/health · https://teamtaskboard.duckdns.org/notification/health |
 | Grafana (read-only) | https://teamtaskboard.duckdns.org/grafana/ |
-| Gateway index | https://teamtaskboard.duckdns.org/ |
+| Web app (TeamTask) | https://teamtaskboard.duckdns.org/ |
 | Postman collection | `postman/team-task-board.postman_collection.json` |
 
 ---
@@ -300,7 +319,7 @@ notification, reminder sent once and skipped on the second run, task done.*
 
 | Time | Step | Show |
 |---|---|---|
-| 0:00 | Architecture diagram | 3 services, 3 databases, 3 calls |
+| 0:00 | Architecture diagram | 3 services, 3 databases, 3 calls, frontend behind the gateway |
 | 1:00 | Steps 0–3: health, register Alice and Bob, login, team | JWT returned, Bob added |
 | 2:30 | Step 4: task due in 1 h, assign to Bob | HTTP 200 + request id |
 | 3:00 | Step 5: Bob's notifications | `assigned` notification |
@@ -308,7 +327,7 @@ notification, reminder sent once and skipped on the second run, task done.*
 | 4:00 | Step 7–8: done + traffic | Grafana request rate rises |
 | 5:00 | Step 9: stop user-service, assign | 503, panel DOWN, Loki line by requestId |
 | 7:00 | Step 10: restart | UP again, request succeeds |
-| 7:30 | Push a small change | Actions: 8 jobs green; new SHA tag on Docker Hub; VM updated |
+| 7:30 | Push a small change | Actions: 9 jobs green; new SHA tag on Docker Hub; VM updated |
 | 9:00 | Questions | |
 
 **Likely questions**
@@ -331,8 +350,8 @@ notification, reminder sent once and skipped on the second run, task done.*
 - *Why not Kubernetes?* One small VM and three services: Compose gives the same container workflow with far less to
   run and explain.
 
-**Key numbers:** 3 services · 3 databases · 12 containers on the VM · 51 unit tests · 55 Postman assertions ·
-8 pipeline jobs · t3.small, 2 GB RAM + 2 GB swap · ~241 ms average latency from Cambodia · ~$25/month on $100 credit.
+**Key numbers:** 3 services + web frontend · 3 databases · 13 containers on the VM · 59 unit tests · 62 Postman assertions ·
+9 pipeline jobs · t3.small, 2 GB RAM + 2 GB swap · ~241 ms average latency from Cambodia · ~$25/month on $100 credit.
 
-**URLs:** API https://teamtaskboard.duckdns.org/user/health · Grafana https://teamtaskboard.duckdns.org/grafana/ ·
+**URLs:** Web app https://teamtaskboard.duckdns.org/ · API https://teamtaskboard.duckdns.org/user/health · Grafana https://teamtaskboard.duckdns.org/grafana/ ·
 Repo https://github.com/saltherric/DevOps-TeamTaskBoard · Docker Hub https://hub.docker.com/u/iamsansan
