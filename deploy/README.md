@@ -6,7 +6,7 @@
 | Instance | `t3.small` (2 vCPU, 2 GB RAM) + 2 GB swap, 30 GB gp3, Ubuntu 24.04 LTS (x86_64) |
 | Public IP | Elastic IP `54.206.138.159` |
 | Hostname | `teamtaskboard.duckdns.org` (free DuckDNS name pointing at the Elastic IP) |
-| App URLs | `https://teamtaskboard.duckdns.org/user/health` · `/task/health` · `/notification/health` (index: `https://teamtaskboard.duckdns.org/`) |
+| App URLs | `https://teamtaskboard.duckdns.org/` (frontend) · `/user/health` · `/task/health` · `/notification/health` |
 | Grafana | `https://teamtaskboard.duckdns.org/grafana/` (anonymous read-only; admin password is `GRAFANA_ADMIN_PASSWORD` in the VM's `.env`) |
 | Login | `ssh -i ~/.ssh/ttb_deploy ubuntu@54.206.138.159` |
 
@@ -44,13 +44,13 @@
 | `/notification/…` | notification-service:3003 |
 | `/grafana/…` | grafana:3000 (served under `/grafana`) |
 | any `…/metrics` | 404 (internal only) |
-| `/` | JSON index of the routes |
+| `/` | TeamTask frontend |
 
 Postman against production: `npx newman run postman/team-task-board.postman_collection.json --env-var userUrl=https://teamtaskboard.duckdns.org/user --env-var taskUrl=https://teamtaskboard.duckdns.org/task --env-var notifUrl=https://teamtaskboard.duckdns.org/notification --env-var metricsPublic=false`
 
 ## How a commit reaches production
 
-1. A PR merges to `main`, then `test` ×3 → `e2e` → `build-push` ×3 pushes `iamsansan/<service>:latest` and `:<sha>`.
+1. A PR merges to `main`, then `test` ×3 → `e2e` → `build-push` ×4 pushes the three API images and `iamsansan/frontend` with `:latest` and `:<sha>` tags.
 2. `deploy` connects over SSH (secrets `VM_HOST`, `VM_USER`, `SSH_KEY`), downloads that exact commit's
    `deploy/docker-compose.prod.yml`, `docker-compose.monitoring.yml` and `observability/`, then runs
    `IMAGE_TAG=<sha> docker compose pull && docker compose up -d` and restarts the monitoring containers.

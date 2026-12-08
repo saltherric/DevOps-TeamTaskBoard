@@ -1,4 +1,4 @@
-# HTTPS gateway. Added on top of the app compose file (and the monitoring file on the VM):
+# HTTPS gateway for the frontend, API services and Grafana. Added on top of the app compose file:
 #   VM:     COMPOSE_FILE=docker-compose.yml:docker-compose.monitoring.yml:deploy/docker-compose.gateway.yml
 #   Local:  DOMAIN=localhost docker compose -f docker-compose.yml -f deploy/docker-compose.gateway.yml up -d
 # Relative paths resolve from the first compose file's folder, so the Caddyfile is ./deploy/Caddyfile in both cases.
@@ -20,6 +20,7 @@ services:
       - user-service
       - task-service
       - notification-service
+      - frontend
 
 volumes:
   caddy-data:
