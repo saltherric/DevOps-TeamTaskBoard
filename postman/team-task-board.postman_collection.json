@@ -632,6 +632,161 @@
               "raw": "{\n  \"userId\": 1\n}"
             }
           }
+        },
+        {
+          "name": "add user 2 again by email -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 (email resolved to the existing member)', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams/{{teamId}}/members",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams",
+                "{{teamId}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email2}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "add unknown email -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams/{{teamId}}/members",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams",
+                "{{teamId}}",
+                "members"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nobody.{{teamId}}@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "user 2 lists their teams",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().find((x) => x.id === Number(pm.collectionVariables.get('teamId')));",
+                  "pm.test('team listed with role member', () => pm.expect(t && t.role).to.eql('member'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token2}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams"
+              ]
+            }
+          }
+        },
+        {
+          "name": "list team members",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const m = pm.response.json();",
+                  "pm.test('lead + member', () => pm.expect(m.map((x) => x.role).sort()).to.eql(['lead', 'member']));",
+                  "pm.test('no password hash', () => m.forEach((x) => pm.expect(x).to.not.have.property('passwordHash')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token1}}"
+              }
+            ],
+            "url": {
+              "raw": "{{userUrl}}/teams/{{teamId}}/members",
+              "host": [
+                "{{userUrl}}"
+              ],
+              "path": [
+                "teams",
+                "{{teamId}}",
+                "members"
+              ]
+            }
+          }
         }
       ]
     },
