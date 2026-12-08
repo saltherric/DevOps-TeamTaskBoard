@@ -9,6 +9,20 @@ function requireUser(req) {
   return req.user.id;
 }
 
+// Teams the caller belongs to, with the caller's role in each (newest first).
+router.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const userId = requireUser(req);
+    const memberships = await prisma.teamMember.findMany({
+      where: { userId },
+      include: { team: true },
+      orderBy: { teamId: 'desc' },
+    });
+    res.json(memberships.map(({ team, role }) => ({ ...team, role })));
+  }),
+);
+
 // Create a team; the creator becomes its lead.
 router.post(
   '/',
@@ -25,14 +39,38 @@ router.post(
   }),
 );
 
-// Add a member. Only a lead of the team may do this.
+// Members of a team with their public profile. Only members of the team may list it.
+router.get(
+  '/:id/members',
+  asyncHandler(async (req, res) => {
+    const requesterId = requireUser(req);
+    const teamId = parseId(req.params.id);
+    const team = await prisma.team.findUnique({ where: { id: teamId } });
+    if (!team) throw new HttpError(404, 'team not found');
+    const requester = await prisma.teamMember.findUnique({
+      where: { teamId_userId: { teamId, userId: requesterId } },
+    });
+    if (!requester) throw new HttpError(403, 'not a member of this team');
+
+    const members = await prisma.teamMember.findMany({
+      where: { teamId },
+      include: { user: true },
+      orderBy: { userId: 'asc' },
+    });
+    res.json(members.map(({ user, role }) => ({ userId: user.id, name: user.name, email: user.email, role })));
+  }),
+);
+
+// Add a member by userId or by email. Only a lead of the team may do this.
 router.post(
   '/:id/members',
   asyncHandler(async (req, res) => {
     const requesterId = requireUser(req);
     const teamId = parseId(req.params.id);
-    const { userId, role = 'member' } = req.body || {};
-    const newUserId = parseId(userId, 'userId');
+    const { userId, email, role = 'member' } = req.body || {};
+    let newUserId;
+    if (userId !== undefined) newUserId = parseId(userId, 'userId');
+    else if (typeof email !== 'string' || !email.trim()) throw new HttpError(400, 'userId or email is required');
     if (!['lead', 'member'].includes(role)) throw new HttpError(400, 'role must be lead or member');
 
     const team = await prisma.team.findUnique({ where: { id: teamId } });
@@ -42,8 +80,11 @@ router.post(
     });
     if (!requester || requester.role !== 'lead') throw new HttpError(403, 'only a team lead can add members');
 
-    const user = await prisma.user.findUnique({ where: { id: newUserId } });
+    const user = await prisma.user.findUnique({
+      where: newUserId ? { id: newUserId } : { email: email.trim().toLowerCase() },
+    });
     if (!user) throw new HttpError(404, 'user not found');
+    newUserId = user.id;
     const existing = await prisma.teamMember.findUnique({
       where: { teamId_userId: { teamId, userId: newUserId } },
     });

@@ -1,7 +1,7 @@
 jest.mock('../src/lib/prisma', () => ({
   user: { findUnique: jest.fn(), create: jest.fn() },
   team: { findUnique: jest.fn(), create: jest.fn() },
-  teamMember: { findUnique: jest.fn(), create: jest.fn() },
+  teamMember: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn() },
 }));
 
 const request = require('supertest');
@@ -159,5 +159,78 @@ describe('teams', () => {
 
   test('400 on non-numeric id', async () => {
     expect((await request(app).get('/teams/abc/members/2').set(auth())).status).toBe(400);
+  });
+
+  test('POST /teams/:id/members adds a member by email', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5 });
+    prisma.teamMember.findUnique
+      .mockResolvedValueOnce({ teamId: 5, userId: 1, role: 'lead' })
+      .mockResolvedValueOnce(null);
+    prisma.user.findUnique.mockResolvedValue({ id: 2, email: 'b@x.io' });
+    prisma.teamMember.create.mockImplementation(async ({ data }) => data);
+    const res = await request(app).post('/teams/5/members').set(auth()).send({ email: ' B@X.io ' });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({ teamId: 5, userId: 2, role: 'member' });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'b@x.io' } });
+  });
+
+  test('POST /teams/:id/members is 404 for an unknown email', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5 });
+    prisma.teamMember.findUnique.mockResolvedValueOnce({ teamId: 5, userId: 1, role: 'lead' });
+    prisma.user.findUnique.mockResolvedValue(null);
+    const res = await request(app).post('/teams/5/members').set(auth()).send({ email: 'nobody@x.io' });
+    expect(res.status).toBe(404);
+    expect(prisma.teamMember.create).not.toHaveBeenCalled();
+  });
+
+  test('POST /teams/:id/members is 400 without userId or email', async () => {
+    const res = await request(app).post('/teams/5/members').set(auth()).send({});
+    expect(res.status).toBe(400);
+  });
+
+  test('GET /teams lists the teams of the caller with their role', async () => {
+    const createdAt = new Date('2026-12-01T00:00:00Z');
+    prisma.teamMember.findMany.mockResolvedValue([
+      { teamId: 7, userId: 1, role: 'member', team: { id: 7, name: 'Ops', ownerId: 3, createdAt } },
+      { teamId: 5, userId: 1, role: 'lead', team: { id: 5, name: 'Core', ownerId: 1, createdAt } },
+    ]);
+    const res = await request(app).get('/teams').set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { id: 7, name: 'Ops', ownerId: 3, createdAt: createdAt.toISOString(), role: 'member' },
+      { id: 5, name: 'Core', ownerId: 1, createdAt: createdAt.toISOString(), role: 'lead' },
+    ]);
+    expect(prisma.teamMember.findMany.mock.calls[0][0].where).toEqual({ userId: 1 });
+  });
+
+  test('GET /teams requires a JWT', async () => {
+    expect((await request(app).get('/teams')).status).toBe(401);
+  });
+
+  test('GET /teams/:id/members lists members without password hashes', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5 });
+    prisma.teamMember.findUnique.mockResolvedValue({ teamId: 5, userId: 1, role: 'lead' });
+    prisma.teamMember.findMany.mockResolvedValue([
+      { teamId: 5, userId: 1, role: 'lead', user: { id: 1, name: 'Alice', email: 'a@x.io', passwordHash: 'h' } },
+      { teamId: 5, userId: 2, role: 'member', user: { id: 2, name: 'Bob', email: 'b@x.io', passwordHash: 'h' } },
+    ]);
+    const res = await request(app).get('/teams/5/members').set(auth());
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { userId: 1, name: 'Alice', email: 'a@x.io', role: 'lead' },
+      { userId: 2, name: 'Bob', email: 'b@x.io', role: 'member' },
+    ]);
+  });
+
+  test('GET /teams/:id/members is 403 for non-members', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5 });
+    prisma.teamMember.findUnique.mockResolvedValue(null);
+    expect((await request(app).get('/teams/5/members').set(auth())).status).toBe(403);
+    expect(prisma.teamMember.findMany).not.toHaveBeenCalled();
+  });
+
+  test('GET /teams/:id/members is 404 for an unknown team', async () => {
+    prisma.team.findUnique.mockResolvedValue(null);
+    expect((await request(app).get('/teams/99/members').set(auth())).status).toBe(404);
   });
 });

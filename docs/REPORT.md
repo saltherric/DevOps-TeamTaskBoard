@@ -18,7 +18,8 @@ application small and spent most of the effort on making the delivery pipeline c
 
 **MVP features (all built and tested):**
 - Register and log in with a JWT; view a user's public profile.
-- Create a team (the creator becomes its lead), add members, and check membership.
+- Create a team (the creator becomes its lead), add members by user id or email, list your teams and a team's
+  members, and check membership.
 - Create, list, filter, assign, update and delete tasks; list tasks due soon.
 - Notifications: an `assigned` notification on every assignment, an hourly `reminder` job that never sends the same
   task twice, and "mark as read".
