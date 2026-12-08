@@ -1,15 +1,16 @@
 flowchart TB
-  client["Client — Postman · curl · scripts/demo.sh"]
+  client["Client — browser (TeamTask web app) · Postman · curl · scripts/demo.sh"]
 
   subgraph cicd["GitHub Actions (push to main)"]
     direction LR
-    t["test ×3"] --> e["e2e: compose + newman"] --> b["build-push ×3"] --> d["deploy over SSH"]
+    t["test ×3"] --> e["e2e: compose + newman"] --> b["build-push ×4"] --> d["deploy over SSH"]
   end
   hub[("Docker Hub<br/>iamsansan/*<br/>:latest + :sha")]
 
   subgraph vm["AWS EC2 t3.small · Sydney · Docker Compose"]
     direction TB
-    gw["Caddy HTTPS gateway :80/:443<br/>teamtaskboard.duckdns.org<br/>/user · /task · /notification · /grafana"]
+    gw["Caddy HTTPS gateway :80/:443<br/>teamtaskboard.duckdns.org<br/>/user · /task · /notification · /grafana · / (frontend)"]
+    fe["frontend (nginx)<br/>TeamTask web app"]
     subgraph app["Application — one database per service"]
       direction LR
       user["user-service :3001<br/>users · teams · JWT"]
@@ -40,6 +41,7 @@ flowchart TB
   end
 
   client -->|"HTTPS + JWT"| gw
+  gw -->|"/"| fe
   gw -->|"by path prefix"| app
   gw -.->|"/grafana"| obs
   b --> hub
