@@ -41,7 +41,7 @@ function route() {
   const [page, id] = location.hash.replace(/^#\/?/, "").split("/");
   $$("[data-nav]").forEach((n) => n.classList.toggle("active", n.dataset.nav === (page === "notifications" ? "notifications" : "teams")));
   view.scrollTop = 0;
-  if (page === "notifications") renderNotifications(view);
+  if (page === "notifications") renderNotifications(view, navigate);
   else if (page === "teams" && /^\d+$/.test(id || "")) renderTeamPage(view, id, navigate);
   else if (page === "teams") renderTeams(view, navigate);
   else navigate("#/teams");

@@ -30,16 +30,16 @@ the API and Grafana paths routed to their existing services (see `deploy/Caddyfi
 
 ## Manual test checklist
 
-1. Register, then log out and log in. The header shows name and `ID n`.
-2. Create a team: toast shows the Team ID; the card appears in My Teams.
-3. Register a second user (private window), note its ID; as the lead, add it via Add member.
-4. Create a task with a due date within 24 h, assign it, move it across columns, open details, delete one.
-5. As user 2, open the team with "Open by ID", then check Notifications for the `assigned` item and mark it read.
-6. Click "Run reminders now": the toast shows `checked / sent / skipped`.
-7. Check the status bar: HTTP status and X-Request-Id of the last call. Copy the ID and search it in Grafana Loki.
-8. `docker compose stop user-service`, then assign a task: the bar shows HTTP 503 in red.
+1. Register Dev and Dive in two browsers (or a normal and a private window). Log out and in again to check login.
+2. Dev creates a team, then adds Dive using Dive's email. An unknown email prompts them to register; adding an existing member shows an error.
+3. Dive refreshes My Teams: the team appears automatically.
+4. Dev creates a task (due within 24 h) and picks Dive by name in the Assignee dropdown, then moves it across columns and opens its details.
+5. Dive opens Notifications, clicks the `Task #N` link to reach the team board, and moves the task to Done.
+6. Dev refreshes the board: the task is in Done and the card shows Dive's name.
+7. Click "Run reminders now": the toast shows `checked / sent / skipped`.
+8. Open the board first, then `docker compose stop user-service` and press Assign: the action shows an error. My Teams and the board also show errors while user-service is down.
 
 ## Notes
 
-- Teams and members cannot be listed by the API, so references are kept in `localStorage` per user.
+- Teams and members are loaded from `GET /user/teams` and `GET /user/teams/:teamId/members`; the frontend does not keep a local copy.
 - The JWT and user are stored in `localStorage` (`tt_token`, `tt_user`); a 401 logs you out.

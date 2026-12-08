@@ -1,58 +1,25 @@
 import * as api from "./api.js";
 import { getUser } from "./auth.js";
 import { renderBoard } from "./tasks.js";
-import { $, $$, esc, icon, openModal, emptyState, toast, copyText } from "./ui.js";
+import { $, $$, esc, icon, openModal, emptyState, spinner, toast, copyText } from "./ui.js";
 
-// The backend has no "list teams" / "list members" endpoints, so references live in localStorage.
-const teamsKey = () => `tt_teams_${getUser()?.id}`;
-const membersKey = (teamId) => `tt_members_${teamId}`;
-const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+// Teams and members always come from the server (GET /user/teams, GET /user/teams/:id/members).
+const fetchTeams = () => api.get("user", "/teams");
+const fetchMembers = (teamId) => api.get("user", `/teams/${teamId}/members`);
 
-export const getTeams = () => read(teamsKey());
-export const getTeam = (id) => getTeams().find((t) => String(t.id) === String(id));
-function saveTeam(team) {
-  const list = getTeams().filter((t) => t.id !== team.id);
-  list.unshift({ id: team.id, name: team.name });
-  localStorage.setItem(teamsKey(), JSON.stringify(list));
-}
-function removeTeam(id) {
-  localStorage.setItem(teamsKey(), JSON.stringify(getTeams().filter((t) => String(t.id) !== String(id))));
-}
-export function getMembers(teamId) {
-  const list = read(membersKey(teamId));
-  const me = getUser();
-  if (me && !list.some((m) => m.userId === me.id)) list.unshift({ userId: me.id, role: null });
-  return list;
-}
-function saveMember(teamId, member) {
-  const list = read(membersKey(teamId)).filter((m) => m.userId !== member.userId);
-  list.push(member);
-  localStorage.setItem(membersKey(teamId), JSON.stringify(list));
-}
+const errorState = (e, retryId) => emptyState({
+  iconName: "alert", title: "Could not load data", text: e.message,
+  action: `<button class="btn btn-secondary" id="${retryId}">${icon("refresh", 16)}Try again</button>`,
+});
 
 // ---------- My Teams ----------
-export function renderTeams(view, navigate) {
-  const teams = getTeams();
+export async function renderTeams(view, navigate) {
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>My Teams</h1><p class="muted">Teams you created or opened on this device.</p></div>
-      <div class="page-actions">
-        <button class="btn btn-secondary" id="open-team">${icon("link", 16)}Open by ID</button>
-        <button class="btn btn-primary" id="new-team">${icon("plus", 16)}New team</button>
-      </div>
+      <div><h1>My Teams</h1><p class="muted">Every team you belong to.</p></div>
+      <div class="page-actions"><button class="btn btn-primary" id="new-team">${icon("plus", 16)}New team</button></div>
     </div>
-    ${teams.length
-      ? `<div class="team-grid">${teams.map((t) => `
-          <article class="card team-card" data-team="${t.id}" tabindex="0">
-            <div class="team-glyph">${esc(t.name.trim()[0]?.toUpperCase() || "T")}</div>
-            <div class="team-info"><h3>${esc(t.name)}</h3><span class="chip mono">Team ID ${t.id}</span></div>
-            <button class="btn btn-ghost btn-icon btn-xs team-forget" data-forget="${t.id}" title="Remove from this list" aria-label="Remove ${esc(t.name)} from this list">${icon("x", 14)}</button>
-          </article>`).join("")}</div>`
-      : emptyState({
-          iconName: "users", title: "No teams yet",
-          text: "Create your first team to start a board. Teams you are invited to can be opened with their ID.",
-          action: `<button class="btn btn-primary" id="empty-new">${icon("plus", 16)}Create a team</button>`,
-        })}`;
+    <div id="teams-body">${spinner("Loading teams")}</div>`;
 
   const newTeam = () => openModal({
     title: "Create a team", submitLabel: "Create team",
@@ -62,49 +29,55 @@ export function renderTeams(view, navigate) {
       const name = (f.get("name") || "").trim();
       if (!name) throw new Error("Team name is required.");
       const team = await api.post("user", "/teams", { name });
-      saveTeam(team);
-      (team.members || []).forEach((x) => saveMember(team.id, { userId: x.userId, role: x.role }));
       m.close();
       toast(`Team created. Team ID: ${team.id}`);
       navigate(`#/teams/${team.id}`);
     },
   });
-
-  const openById = () => openModal({
-    title: "Open an existing team", submitLabel: "Open team",
-    body: `<label class="field"><span>Team ID</span><input name="id" inputmode="numeric" placeholder="e.g. 3" /></label>
-           <label class="field"><span>Label <em>(optional)</em></span><input name="name" placeholder="A name for your own reference" maxlength="80" /></label>
-           <p class="hint">Only teams you belong to will open.</p>`,
-    async onSubmit(f, m) {
-      const id = Number(f.get("id"));
-      if (!Number.isInteger(id) || id <= 0) throw new Error("Enter a valid numeric team ID.");
-      await api.get("task", `/tasks?teamId=${id}`); // membership check by the backend
-      saveTeam({ id, name: (f.get("name") || "").trim() || `Team ${id}` });
-      m.close();
-      navigate(`#/teams/${id}`);
-    },
-  });
-
   $("#new-team", view).onclick = newTeam;
-  $("#open-team", view).onclick = openById;
-  const empty = $("#empty-new", view);
-  if (empty) empty.onclick = newTeam;
-  $$("[data-team]", view).forEach((c) => {
-    const go = () => navigate(`#/teams/${c.dataset.team}`);
-    c.addEventListener("click", go);
-    c.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-  });
-  $$("[data-forget]", view).forEach((b) => b.addEventListener("click", (e) => {
-    e.stopPropagation();
-    removeTeam(b.dataset.forget);
-    renderTeams(view, navigate);
-  }));
+
+  const body = $("#teams-body", view);
+  try {
+    const teams = await fetchTeams();
+    body.innerHTML = teams.length
+      ? `<div class="team-grid">${teams.map((t) => `
+          <article class="card team-card" data-team="${t.id}" tabindex="0">
+            <div class="team-glyph">${esc(t.name.trim()[0]?.toUpperCase() || "T")}</div>
+            <div class="team-info"><h3>${esc(t.name)}</h3>
+              <div class="chips"><span class="chip mono">Team ID ${t.id}</span><span class="role role-${esc(t.role)}">${esc(t.role)}</span></div></div>
+          </article>`).join("")}</div>`
+      : emptyState({
+          iconName: "users", title: "No teams yet",
+          text: "Create your first team to start a board. Teams you are added to will show up here automatically.",
+          action: `<button class="btn btn-primary" id="empty-new">${icon("plus", 16)}Create a team</button>`,
+        });
+    const empty = $("#empty-new", view);
+    if (empty) empty.onclick = newTeam;
+    $$("[data-team]", view).forEach((c) => {
+      const go = () => navigate(`#/teams/${c.dataset.team}`);
+      c.addEventListener("click", go);
+      c.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    });
+  } catch (e) {
+    body.innerHTML = errorState(e, "retry-teams");
+    $("#retry-teams", view).onclick = () => renderTeams(view, navigate);
+  }
 }
 
 // ---------- Team page ----------
-export function renderTeamPage(view, teamId, navigate) {
-  const team = getTeam(teamId) || { id: Number(teamId), name: `Team ${teamId}` };
-  const teams = getTeams();
+export async function renderTeamPage(view, teamId, navigate) {
+  view.innerHTML = spinner("Loading team");
+  let teams, members;
+  try {
+    [teams, members] = await Promise.all([fetchTeams(), fetchMembers(teamId)]);
+  } catch (e) {
+    view.innerHTML = errorState(e, "retry-team") + `<p style="text-align:center;margin-top:12px"><a class="btn btn-ghost" href="#/teams">${icon("back", 16)}Back to teams</a></p>`;
+    $("#retry-team", view).onclick = () => renderTeamPage(view, teamId, navigate);
+    return;
+  }
+  const team = teams.find((t) => String(t.id) === String(teamId)) || { id: Number(teamId), name: `Team ${teamId}` };
+  const me = getUser()?.id;
+
   view.innerHTML = `
     <div class="page-head">
       <div class="team-title">
@@ -126,35 +99,39 @@ export function renderTeamPage(view, teamId, navigate) {
     <div id="board"></div>`;
 
   const drawMembers = () => {
-    const ms = getMembers(team.id);
-    const me = getUser()?.id;
     $("#members", view).innerHTML = `
       <div class="members-head"><h2>Members</h2>
         <button class="btn btn-secondary btn-sm" id="add-member">${icon("userPlus", 16)}Add member</button></div>
-      <div class="member-list">${ms.map((m) => `
-        <span class="member"><span class="avatar avatar-sm">#${m.userId}</span>
-        <span>User ${m.userId}${m.userId === me ? " (you)" : ""}</span>
-        ${m.role ? `<span class="role role-${m.role}">${m.role}</span>` : ""}</span>`).join("")}</div>
-      <p class="hint">Members are remembered on this device only; the API cannot list them.</p>`;
+      <div class="member-list">${members.map((m) => `
+        <span class="member" title="${esc(m.email || "")}"><span class="avatar avatar-sm">${esc((m.name || "?")[0].toUpperCase())}</span>
+        <span>${esc(m.name)}${m.userId === me ? " (you)" : ""}</span>
+        <span class="role role-${esc(m.role)}">${esc(m.role)}</span></span>`).join("")}</div>`;
     $("#add-member", view).onclick = () => openModal({
       title: "Add a member", submitLabel: "Add member",
-      body: `<label class="field"><span>User ID</span><input name="userId" inputmode="numeric" placeholder="Numeric user ID" /></label>
+      body: `<label class="field"><span>Email</span><input name="email" type="email" placeholder="teammate@example.com" autocomplete="off" /></label>
              <label class="field"><span>Role</span><select name="role"><option value="member">Member</option><option value="lead">Lead</option></select></label>
-             <p class="hint">Only a team lead can add members.</p>`,
+             <p class="hint">Only a team lead can add members. The person must already be registered.</p>`,
       async onSubmit(f, m) {
-        const userId = Number(f.get("userId"));
-        if (!Number.isInteger(userId) || userId <= 0) throw new Error("Enter a valid numeric user ID.");
-        const res = await api.post("user", `/teams/${team.id}/members`, { userId, role: f.get("role") });
-        saveMember(team.id, { userId: res.userId, role: res.role });
+        const email = (f.get("email") || "").trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Enter a valid email address.");
+        try {
+          await api.post("user", `/teams/${team.id}/members`, { email, role: f.get("role") });
+        } catch (e) {
+          if (e.status === 404) throw new Error("No account with that email. They need to register first.");
+          if (e.status === 409) throw new Error("That person is already a member of this team.");
+          if (e.status === 403) throw new Error("Only a team lead can add members.");
+          throw e;
+        }
+        members.splice(0, members.length, ...(await fetchMembers(team.id)));
         m.close();
-        toast(`User ${res.userId} added as ${res.role}`);
+        toast(`${email} added as ${f.get("role")}`);
         drawMembers();
       },
     });
   };
   drawMembers();
 
-  const board = renderBoard($("#board", view), { team, getMembers: () => getMembers(team.id), saveMember });
+  const board = renderBoard($("#board", view), { team, members });
   $("#new-task", view).onclick = board.openCreate;
   $("#copy-team", view).onclick = async () => { await copyText(String(team.id)); toast("Team ID copied"); };
   const sw = $("#switch-team", view);

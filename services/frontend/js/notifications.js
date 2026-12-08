@@ -24,7 +24,7 @@ export async function refreshBadge() {
   } catch { /* the status bar already shows the failure */ }
 }
 
-export function renderNotifications(view) {
+export function renderNotifications(view, navigate) {
   const user = getUser();
   let filter = "all";
   let items = [];
@@ -66,11 +66,21 @@ export function renderNotifications(view) {
           <p class="notif-msg">${esc(n.message)}</p>
           <div class="notif-meta"><span class="pill pill-${esc(n.type)}">${esc(t.label)}</span>
             <span title="${esc(formatDate(n.createdAt))}">${esc(timeAgo(n.createdAt))}</span>
-            ${n.taskId ? `<span class="mono">Task #${n.taskId}</span>` : ""}</div>
+            ${n.taskId ? `<button class="chip chip-btn mono" data-task="${n.taskId}" title="Open this task's board">Task #${n.taskId} ${icon("link", 12)}</button>` : ""}</div>
         </div>
         ${n.isRead ? `<span class="muted small">Read</span>` : `<button class="btn btn-secondary btn-sm" data-read="${n.id}">${icon("check", 14)}Mark read</button>`}
       </article>`;
     }).join("");
+    $$("[data-task]", list).forEach((b) => b.addEventListener("click", async () => {
+      setBusy(b, true);
+      try {
+        const t = await api.get("task", `/tasks/${b.dataset.task}`);
+        navigate(`#/teams/${t.teamId}`);
+      } catch (e) {
+        toast(e.status === 404 ? "That task no longer exists." : e.message, "error");
+        setBusy(b, false);
+      }
+    }));
     $$("[data-read]", list).forEach((b) => b.addEventListener("click", async () => {
       setBusy(b, true);
       try { await api.patch("notification", `/notifications/${b.dataset.read}/read`); await load(); }

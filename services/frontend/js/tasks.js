@@ -8,13 +8,15 @@ const COLUMNS = [
 ];
 const label = (s) => COLUMNS.find((c) => c.key === s)?.label || s;
 
-export function renderBoard(container, { team, getMembers, saveMember }) {
+export function renderBoard(container, { team, members }) {
+  const getMembers = () => members;
+  const nameOf = (id) => members.find((m) => m.userId === id)?.name || `User ${id}`;
   let tasks = [];
 
   const memberOptions = (selected = "", withNone = true) => {
     const ms = getMembers();
     return (withNone ? `<option value="">Unassigned</option>` : "") +
-      ms.map((m) => `<option value="${m.userId}" ${String(selected) === String(m.userId) ? "selected" : ""}>User ${m.userId}${m.role ? ` (${m.role})` : ""}</option>`).join("");
+      ms.map((m) => `<option value="${m.userId}" ${String(selected) === String(m.userId) ? "selected" : ""}>${esc(m.name)}</option>`).join("");
   };
 
   async function load() {
@@ -40,7 +42,7 @@ export function renderBoard(container, { team, getMembers, saveMember }) {
         ${t.description ? `<p class="task-desc">${esc(t.description)}</p>` : ""}
         <div class="task-meta">
           <span class="chip mono">Task #${t.id}</span>
-          <span class="chip ${t.assigneeId ? "" : "chip-muted"}">${icon("user", 12)}${t.assigneeId ? `Assignee ${t.assigneeId}` : "Unassigned"}</span>
+          <span class="chip ${t.assigneeId ? "" : "chip-muted"}">${icon("user", 12)}${t.assigneeId ? esc(nameOf(t.assigneeId)) : "Unassigned"}</span>
           ${t.dueDate ? `<span class="chip ${overdue ? "chip-danger" : ""}">${icon("calendar", 12)}${esc(formatDate(t.dueDate))}</span>` : ""}
         </div>
         <div class="task-actions">
@@ -105,8 +107,7 @@ export function renderBoard(container, { team, getMembers, saveMember }) {
         <div class="field-row">
           <label class="field"><span>Due date <em>(optional)</em></span><input name="dueDate" type="datetime-local" /></label>
           <label class="field"><span>Assignee <em>(optional)</em></span><select name="assignee">${memberOptions()}</select></label>
-        </div>
-        <label class="field"><span>Or assign by user ID</span><input name="assigneeId" inputmode="numeric" placeholder="Numeric user ID" /></label>`,
+        </div>`,
       async onSubmit(f, m) {
         const title = (f.get("title") || "").trim();
         if (!title) throw new Error("Title is required.");
@@ -114,7 +115,7 @@ export function renderBoard(container, { team, getMembers, saveMember }) {
         const desc = (f.get("description") || "").trim();
         if (desc) body.description = desc;
         if (f.get("dueDate")) body.dueDate = new Date(f.get("dueDate")).toISOString();
-        const assignee = Number(f.get("assigneeId") || f.get("assignee"));
+        const assignee = Number(f.get("assignee"));
         if (assignee) body.assigneeId = assignee;
         const t = await api.post("task", "/tasks", body);
         tasks.push(t); draw(); m.close();
@@ -127,14 +128,12 @@ export function renderBoard(container, { team, getMembers, saveMember }) {
     openModal({
       title: `Assign "${t.title}"`, submitLabel: "Assign",
       body: `<label class="field"><span>Team member</span><select name="member">${memberOptions(t.assigneeId, false)}</select></label>
-        <label class="field"><span>Or user ID</span><input name="userId" inputmode="numeric" placeholder="Numeric user ID" /></label>
         <p class="hint">The assignee must belong to this team. They will receive a notification.</p>`,
       async onSubmit(f, m) {
-        const id = Number(f.get("userId") || f.get("member"));
-        if (!Number.isInteger(id) || id <= 0) throw new Error("Choose a member or enter a numeric user ID.");
+        const id = Number(f.get("member"));
+        if (!Number.isInteger(id) || id <= 0) throw new Error("Choose a team member.");
         replace(await api.patch("task", `/tasks/${t.id}/assign`, { assigneeId: id }));
-        saveMember({ ...{ userId: id }, role: getMembers().find((x) => x.userId === id)?.role ?? null });
-        m.close(); toast(`Assigned to user ${id}`);
+        m.close(); toast(`Assigned to ${nameOf(id)}`);
       },
     });
   }
@@ -160,8 +159,8 @@ export function renderBoard(container, { team, getMembers, saveMember }) {
         <dl class="detail-grid">
           <div><dt>Task ID</dt><dd class="mono">${t.id}</dd></div>
           <div><dt>Team ID</dt><dd class="mono">${t.teamId}</dd></div>
-          <div><dt>Assignee ID</dt><dd class="mono">${t.assigneeId ?? "Unassigned"}</dd></div>
-          <div><dt>Created by</dt><dd class="mono">${t.createdBy ?? "n/a"}</dd></div>
+          <div><dt>Assignee</dt><dd>${t.assigneeId ? `${esc(nameOf(t.assigneeId))} <span class="mono muted">#${t.assigneeId}</span>` : "Unassigned"}</dd></div>
+          <div><dt>Created by</dt><dd>${t.createdBy ? esc(nameOf(t.createdBy)) : "n/a"}</dd></div>
           <div><dt>Due</dt><dd>${t.dueDate ? esc(formatDate(t.dueDate)) : "No due date"}</dd></div>
           <div><dt>Created</dt><dd>${t.createdAt ? esc(formatDate(t.createdAt)) : "n/a"}</dd></div>
         </dl>`;
