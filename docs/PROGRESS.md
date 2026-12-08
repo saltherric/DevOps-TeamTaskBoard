@@ -34,7 +34,7 @@
 - [x] Screenshots: 15 images in `docs/screenshots/` (Grafana, Loki trace, demo terminal, VM `compose ps`, Actions run, Docker Hub) inserted into REPORT.md; no placeholders left
 ## Definition of Done
 - [x] 3 services, each with its own Postgres
-- [x] All spec endpoints work and are tested (51 unit tests, 55 Postman assertions)
+- [x] All spec endpoints work and are tested (59 unit tests, 62 Postman assertions)
 - [x] All 3 inter-service calls work (assign → notification, reminders → task + user)
 - [x] `docker compose up` works from a fresh clone (no .env)
 - [x] CI tests PRs and pushes 3 images on merge (`latest` + SHA)
@@ -47,6 +47,12 @@
 - [x] Caddy gateway (`deploy/Caddyfile`, `deploy/docker-compose.gateway.yml`), Grafana under `/grafana`, VM ports bound to 127.0.0.1
 - [x] Local check: routes, /metrics 404, HTTP→HTTPS 308, Grafana assets, newman direct 55/55 and via gateway 54/54, demo.sh via gateway
 - [x] Deployed (PR #13): Let's Encrypt certificate valid, newman 54/54 and demo.sh pass via HTTPS; security group now only 22/80/443
+## Extra — Web frontend        [x]
+- [x] user-service team lookup endpoints for the frontend: `GET /teams`, `GET /teams/:id/members`, add member by email (PR #15)
+- [x] TeamTask frontend by Hong Layeang (`services/frontend/`, nginx image `iamsansan/frontend`); gateway serves it at `/`, CI builds and pushes it as the 4th image (PR #16)
+- [x] Pre-merge check (2026-12-08): isolated local stack 8/8 healthy, newman direct 62/62 and via gateway 61/61, 503 demo + recovery OK, frontend survives a restart while user-service is down
+- [x] Merge run 48109979436: 9/9 jobs green; https://teamtaskboard.duckdns.org/ serves TeamTask, API + Grafana unchanged, `/metrics` still 404
+- [x] Docs: REPORT.md, architecture diagram (frontend + build-push ×4)
 ## Environment check (2026-12-02)
 - ⚠️ node v26.14.0 locally — Haysan approved keeping it; Docker images and CI pin Node 20 · ✅ npm 11.21.3
 - ✅ git 2.56.1 · ✅ gh 2.106.0, logged in as Haysansan (repo, workflow scopes)
@@ -61,4 +67,4 @@
 ## Blockers / needs Haysan
 - (resolved) `main` ruleset required placeholder checks `build`/`test`/`lint`; saltherric removed them, then (2026-12-02) added the real ones: `test (user-service)`, `test (task-service)`, `test (notification-service)`, `e2e (compose + newman)`.
 ## Links
-- Repo: https://github.com/saltherric/DevOps-TeamTaskBoard | Docker Hub: https://hub.docker.com/u/iamsansan | App: https://teamtaskboard.duckdns.org/ | Grafana: https://teamtaskboard.duckdns.org/grafana/
+- Repo: https://github.com/saltherric/DevOps-TeamTaskBoard | Docker Hub: https://hub.docker.com/u/iamsansan | App (TeamTask frontend): https://teamtaskboard.duckdns.org/ | Grafana: https://teamtaskboard.duckdns.org/grafana/

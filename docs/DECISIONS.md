@@ -57,6 +57,7 @@
 - 2026-12-02 · ci · `e2e` also starts the gateway with `DOMAIN=localhost` (self-signed), checks routes, the /metrics block and the HTTP→HTTPS redirect, runs Postman through it, and validates the production compose merge · why: a broken Caddyfile or compose change can't be merged · alternative: test the gateway only after deploy
 - 2026-12-02 · gateway · Postman `metricsPublic` variable: through the gateway the 2 `/metrics` requests must return 404 · why: one collection tests both modes and proves metrics are hidden · alternative: a second collection
 - 2026-12-08 · user · Added `GET /teams` (caller's teams + role), `GET /teams/:id/members` (members only, no password hash) and add-member by `email` on `POST /teams/:id/members` · why: the team's frontend needs to list teams/members and invite by email instead of numeric ids · alternative: frontend-only workaround (ids typed by hand, teams cached in the browser)
+- 2026-12-08 · frontend · Plain HTML/CSS/JS single-page app served by nginx, calling the APIs through the same `/user`, `/task`, `/notification` prefixes as the gateway; built and pushed as a 4th image, gateway sends every unmatched path to it · why: no build step, same files work locally (nginx forwards) and in production (Caddy forwards) · alternative: React + Vite, or keeping the JSON route index at `/`
 
 ## Problems & fixes
 
