@@ -56,6 +56,7 @@
 - 2026-12-02 · gateway · HTTP/1.1 + HTTP/2 only (no HTTP/3) · why: the security group opens TCP 443, not UDP · alternative: open UDP 443
 - 2026-12-02 · ci · `e2e` also starts the gateway with `DOMAIN=localhost` (self-signed), checks routes, the /metrics block and the HTTP→HTTPS redirect, runs Postman through it, and validates the production compose merge · why: a broken Caddyfile or compose change can't be merged · alternative: test the gateway only after deploy
 - 2026-12-02 · gateway · Postman `metricsPublic` variable: through the gateway the 2 `/metrics` requests must return 404 · why: one collection tests both modes and proves metrics are hidden · alternative: a second collection
+- 2026-12-08 · user · Added `GET /teams` (caller's teams + role), `GET /teams/:id/members` (members only, no password hash) and add-member by `email` on `POST /teams/:id/members` · why: the team's frontend needs to list teams/members and invite by email instead of numeric ids · alternative: frontend-only workaround (ids typed by hand, teams cached in the browser)
 
 ## Problems & fixes
 
