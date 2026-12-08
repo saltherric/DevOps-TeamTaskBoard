@@ -55,7 +55,8 @@ button { cursor: pointer; }
   grid-area: top; display: flex; align-items: center; gap: 12px; padding: 0 20px;
   background: var(--surface); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
+.brand { font-family: "Courgette", cursive; font-weight: 700; font-size: 22px; letter-spacing: 0.01em; }
+.brand-accent, .auth-brand span { color: var(--primary); font-weight: 400; }
 .topbar-spacer { flex: 1; }
 .user-chip { display: flex; align-items: center; gap: 10px; padding-left: 12px; border-left: 1px solid var(--line); }
 .user-meta { display: flex; flex-direction: column; line-height: 1.2; }
@@ -108,24 +109,11 @@ button { cursor: pointer; }
 
 /* ---- Auth ---- */
 .auth { min-height: calc(100vh - var(--status-h)); }
-.auth-panel { display: grid; grid-template-columns: minmax(380px, 1fr) 1.1fr; min-height: calc(100vh - var(--status-h)); }
+.auth-panel { display: grid; grid-template-columns: 1fr; min-height: calc(100vh - var(--status-h)); }
 .auth-card { width: 100%; max-width: 400px; margin: auto; padding: 40px 24px; }
-.auth-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; margin-bottom: 36px; letter-spacing: -0.02em; }
+.auth-brand { font-family: "Courgette", cursive; font-weight: 700; font-size: 35px; margin-bottom: 36px; letter-spacing: 0.01em; }
 .auth-card h1 { margin-bottom: 4px; }
 .auth-card form { margin-top: 20px; display: grid; gap: 14px; }
-.auth-aside {
-  background: radial-gradient(120% 90% at 100% 0%, #6366f1 0%, #3730a3 55%, #1e1b6b 100%);
-  color: #fff; display: grid; place-items: center; padding: 48px;
-}
-.aside-inner { max-width: 380px; }
-.aside-inner h2 { font-size: 26px; letter-spacing: -0.02em; margin: 28px 0 8px; font-weight: 650; }
-.aside-inner p { color: rgba(255,255,255,.78); }
-.mini-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 14px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; }
-.mini-col { display: grid; gap: 8px; align-content: start; }
-.mini-col i, .mini-col b { display: block; height: 38px; border-radius: 7px; background: rgba(255,255,255,.88); }
-.mini-col b { height: 28px; background: rgba(255,255,255,.4); }
-.mini-col b.short { height: 20px; }
-.mini-col i.accent { background: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.2); height: 46px; }
 
 /* ---- Loading ---- */
 .loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 48px; color: var(--ink-3); }

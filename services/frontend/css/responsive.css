@@ -1,8 +1,6 @@
 @media (max-width: 1000px) {
   .board { grid-template-columns: 1fr; }
   .column { min-height: 0; }
-  .auth-panel { grid-template-columns: 1fr; }
-  .auth-aside { display: none; }
 }
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; grid-template-rows: var(--topbar-h) auto 1fr; grid-template-areas: "top" "nav" "main"; }
@@ -15,7 +13,6 @@
   #btn-reminders { font-size: 0; gap: 0; padding: 0; width: 36px; }
   #btn-reminders svg { margin: 0; }
   #btn-reminders .spinner { margin: 0; }
-  .brand span { display: none; }
   .field-row, .detail-grid { grid-template-columns: 1fr; }
   .page-actions { width: 100%; }
   .page-actions .btn, .page-actions .select { flex: 1; }

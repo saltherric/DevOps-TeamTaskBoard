@@ -37,7 +37,7 @@ export function renderAuth(container, onSuccess) {
     container.innerHTML = `
       <div class="auth-panel">
         <div class="auth-card">
-          <div class="auth-brand"><img src="assets/images/logo.svg" width="36" height="36" alt="" /><span>TeamTask</span></div>
+          <div class="auth-brand">Team<span>Task</span></div>
           <h1>${reg ? "Create your account" : "Welcome back"}</h1>
           <p class="muted">${reg ? "Start organising work with your team." : "Sign in to open your task boards."}</p>
           <div class="tabs" role="tablist">
@@ -52,17 +52,6 @@ export function renderAuth(container, onSuccess) {
             <button class="btn btn-primary btn-block" type="submit">${reg ? "Create account" : "Log in"}</button>
           </form>
         </div>
-        <aside class="auth-aside">
-          <div class="aside-inner">
-            <div class="mini-board" aria-hidden="true">
-              <div class="mini-col"><i></i><b></b><b class="short"></b></div>
-              <div class="mini-col"><b></b><i class="accent"></i></div>
-              <div class="mini-col"><b class="short"></b><b></b><b class="short"></b></div>
-            </div>
-            <h2>Plan it. Assign it. Ship it.</h2>
-            <p>A focused board for small teams, with reminders that arrive before the deadline does.</p>
-          </div>
-        </aside>
       </div>`;
     container.querySelectorAll("[data-mode]").forEach((b) =>
       b.addEventListener("click", () => { mode = b.dataset.mode; draw(); }));
