@@ -1,0 +1,25 @@
+@media (max-width: 1000px) {
+  .board { grid-template-columns: 1fr; }
+  .column { min-height: 0; }
+  .auth-panel { grid-template-columns: 1fr; }
+  .auth-aside { display: none; }
+}
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; grid-template-rows: var(--topbar-h) auto 1fr; grid-template-areas: "top" "nav" "main"; }
+  .sidenav { flex-direction: row; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .nav-link { flex: 1; justify-content: center; }
+  .view { padding: 20px 16px 32px; }
+  .topbar { padding: 0 12px; gap: 8px; }
+  .user-meta { display: none; }
+  .user-chip { padding-left: 8px; }
+  #btn-reminders { font-size: 0; gap: 0; padding: 0; width: 36px; }
+  #btn-reminders svg { margin: 0; }
+  #btn-reminders .spinner { margin: 0; }
+  .brand span { display: none; }
+  .field-row, .detail-grid { grid-template-columns: 1fr; }
+  .page-actions { width: 100%; }
+  .page-actions .btn, .page-actions .select { flex: 1; }
+  .sb-req, .sb-label { display: none; }
+  .sb-id { margin-left: auto; }
+  .team-forget { opacity: 1; }
+}

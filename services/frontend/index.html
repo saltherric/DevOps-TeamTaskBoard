@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TeamTask</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body data-state="loading">
+  <div id="auth-screen" class="auth" hidden></div>
+
+  <div id="app-shell" class="shell" hidden>
+    <header class="topbar">
+      <a class="brand" href="#/teams"><img src="assets/images/logo.svg" alt="" width="28" height="28" /><span>TeamTask</span></a>
+      <div class="topbar-spacer"></div>
+      <button id="btn-reminders" class="btn btn-soft" type="button"></button>
+      <div class="user-chip">
+        <span id="user-avatar" class="avatar"></span>
+        <span class="user-meta"><strong id="user-name"></strong><small id="user-id"></small></span>
+      </div>
+      <button id="btn-logout" class="btn btn-ghost btn-icon" type="button" title="Log out" aria-label="Log out"></button>
+    </header>
+    <nav class="sidenav" aria-label="Main">
+      <a href="#/teams" data-nav="teams" class="nav-link"><span data-icon="users"></span><span>My Teams</span></a>
+      <a href="#/notifications" data-nav="notifications" class="nav-link"><span data-icon="bell"></span><span>Notifications</span><span id="nav-badge" class="badge" hidden>0</span></a>
+    </nav>
+    <main id="view" class="view"></main>
+  </div>
+
+  <footer id="statusbar" class="statusbar" role="status" aria-live="polite">
+    <span id="sb-dot" class="sb-dot"></span>
+    <span id="sb-status" class="sb-status">No requests yet</span>
+    <span id="sb-req" class="sb-req"></span>
+    <span class="sb-id">
+      <span class="sb-label">Request ID:</span>
+      <code id="sb-id">n/a</code>
+      <button id="sb-copy" class="btn btn-ghost btn-icon btn-xs" type="button" title="Copy request ID" aria-label="Copy request ID" disabled></button>
+    </span>
+  </footer>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toasts" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
