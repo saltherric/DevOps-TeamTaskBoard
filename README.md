@@ -1,6 +1,6 @@
 # Team Task Board
 
-A small task board for teams, built as three Node.js microservices to show a complete
+A small task board for teams, built with a web frontend and three Node.js microservices to show a complete
 DevOps workflow: Docker, CI/CD with GitHub Actions, cloud deploy, and observability.
 
 | Service | Port | Database | Owns |
@@ -23,6 +23,7 @@ See [docs/architecture.md](docs/architecture.md) for the request flows.
 
 ```
 services/                 user-service, task-service, notification-service (src/, tests/, prisma/, Dockerfile)
+services/frontend/        TeamTask web app (HTML, CSS, JS, nginx container)
 observability/            Prometheus, Loki, Promtail config + Grafana provisioning and dashboard
 deploy/                   production compose file and VM notes
 .github/workflows/        CI/CD pipeline (test → e2e → build-push → deploy)
@@ -37,10 +38,14 @@ Needs Docker Desktop (Engine running). No `.env` is required for local use: Comp
 
 ```bash
 git clone https://github.com/saltherric/DevOps-TeamTaskBoard.git && cd DevOps-TeamTaskBoard
-docker compose up --build -d        # 3 services + 3 Postgres, migrations run on start
-docker compose ps                   # wait until all 6 are "healthy"
+docker compose up --build -d        # frontend + 3 API services + 3 Postgres, migrations run on start
+docker compose ps                   # wait until all 7 are "healthy"
 npx newman run postman/team-task-board.postman_collection.json   # full demo flow, 55 assertions
 ```
+
+Open the frontend at http://localhost:8080. It uses the local API services through the frontend's nginx proxy.
+For a no-Docker frontend dev server (with the backend stack running), run `node services/frontend/dev-server.cjs`
+and open http://localhost:5173.
 
 To override settings (JWT secret, DB password, reminder schedule), copy `.env.example` to `.env`
 and edit it. Stop with `docker compose down` (add `-v` to also delete the databases).
@@ -103,9 +108,9 @@ docker compose start user-service
 
 `.github/workflows/ci-cd.yml`, on every PR and push to `main`:
 
-1. **test**: matrix over the 3 services, `npm ci`, `prisma validate`, Jest + Supertest (Prisma and other services mocked)
-2. **e2e**: `docker compose up --build --wait`, then the Postman collection with newman
-3. **build-push** (main only): `iamsansan/<service>:latest` and `:<commit sha>` to Docker Hub
+1. **test**: matrix over the 3 API services, `npm ci`, `prisma validate`, Jest + Supertest (Prisma and other services mocked)
+2. **e2e**: `docker compose up --build --wait`, frontend gateway checks, then the Postman collection with newman
+3. **build-push** (main only): the 3 API images and frontend image with `:latest` and `:<commit sha>` tags to Docker Hub
 4. **deploy** (main only): SSH to the VM, fetch that commit's compose + observability files, `IMAGE_TAG=<sha> docker compose pull && up -d`
 
 `main` is protected: PRs only, and the 3 `test` jobs plus `e2e` must pass before merging.
