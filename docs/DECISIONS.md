@@ -75,3 +75,4 @@
 - 2026-12-02 · Grafana answered 502 through the new gateway right after a config change · fix: none needed, it was still starting; with `GF_SERVER_SERVE_FROM_SUB_PATH` it serves `/grafana` correctly (assets checked).
 - 2026-12-02 · DuckDNS pre-filled the laptop's home IP instead of the server's · fix: set it to the Elastic IP 54.206.138.159 before requesting certificates.
 - 2026-12-02 · CI: `npm ci` stalled a second time (PR #13, notification-service) and hit the 5 min step timeout · cause: npm's default fetch timeout is 5 min, the same as our step limit, so one stalled download fails the job · fix: `--fetch-timeout=60000 --fetch-retries=5` so a stalled download is retried after 60 s.
+- 2026-12-10 · Deleting a team: tasks live in task_db, which user-service cannot reach · decision: the frontend deletes the team's tasks first, then the team (memberships cascade); keeps the services independent and no tasks are left orphaned.

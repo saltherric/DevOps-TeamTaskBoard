@@ -9,6 +9,14 @@ function requireUser(req) {
   return req.user.id;
 }
 
+async function requireLead(teamId, userId, action) {
+  const team = await prisma.team.findUnique({ where: { id: teamId } });
+  if (!team) throw new HttpError(404, 'team not found');
+  const member = await prisma.teamMember.findUnique({ where: { teamId_userId: { teamId, userId } } });
+  if (!member || member.role !== 'lead') throw new HttpError(403, `only a team lead can ${action}`);
+  return team;
+}
+
 // Teams the caller belongs to, with the caller's role in each (newest first).
 router.get(
   '/',
@@ -36,6 +44,33 @@ router.post(
     });
     req.log.info('team created', { teamId: team.id, userId });
     res.status(201).json(team);
+  }),
+);
+
+router.patch(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const userId = requireUser(req);
+    const teamId = parseId(req.params.id);
+    const { name } = req.body || {};
+    if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'name is required');
+    await requireLead(teamId, userId, 'rename the team');
+    const team = await prisma.team.update({ where: { id: teamId }, data: { name: name.trim() } });
+    req.log.info('team renamed', { teamId, userId });
+    res.json(team);
+  }),
+);
+
+// Memberships go with the team (onDelete: Cascade). Tasks live in task-service and are removed by the client first.
+router.delete(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const userId = requireUser(req);
+    const teamId = parseId(req.params.id);
+    await requireLead(teamId, userId, 'delete the team');
+    await prisma.team.delete({ where: { id: teamId } });
+    req.log.info('team deleted', { teamId, userId });
+    res.status(204).end();
   }),
 );
 

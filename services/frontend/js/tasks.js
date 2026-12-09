@@ -8,6 +8,14 @@ const COLUMNS = [
 ];
 const label = (s) => COLUMNS.find((c) => c.key === s)?.label || s;
 
+// <input type="datetime-local"> wants local time without the zone, e.g. 2026-12-10T14:30.
+function toLocalInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 export function renderBoard(container, { team, members }) {
   const getMembers = () => members;
   const nameOf = (id) => members.find((m) => m.userId === id)?.name || `User ${id}`;
@@ -38,7 +46,10 @@ export function renderBoard(container, { team, members }) {
     return `
       <article class="task status-${t.status}" draggable="true" data-id="${t.id}">
         <div class="task-top"><h4 data-open="${t.id}" tabindex="0">${esc(t.title)}</h4>
-          <button class="btn btn-ghost btn-icon btn-xs" data-delete="${t.id}" title="Delete task" aria-label="Delete task">${icon("trash", 14)}</button></div>
+          <div class="task-tools">
+            <button class="btn btn-ghost btn-icon btn-xs" data-edit="${t.id}" title="Edit task" aria-label="Edit task">${icon("pencil", 14)}</button>
+            <button class="btn btn-ghost btn-icon btn-xs" data-delete="${t.id}" title="Delete task" aria-label="Delete task">${icon("trash", 14)}</button>
+          </div></div>
         ${t.description ? `<p class="task-desc">${esc(t.description)}</p>` : ""}
         <div class="task-meta">
           <span class="chip mono">Task #${t.id}</span>
@@ -77,6 +88,7 @@ export function renderBoard(container, { team, members }) {
   function bind() {
     $$("[data-status]", container).forEach((s) => s.addEventListener("change", () => setStatus(s.dataset.status, s.value)));
     $$("[data-assign]", container).forEach((b) => b.addEventListener("click", () => openAssign(byId(b.dataset.assign))));
+    $$("[data-edit]", container).forEach((b) => b.addEventListener("click", () => openEdit(byId(b.dataset.edit))));
     $$("[data-delete]", container).forEach((b) => b.addEventListener("click", () => openDelete(byId(b.dataset.delete))));
     $$("[data-open]", container).forEach((h) => {
       const go = () => openDetails(h.dataset.open);
@@ -138,6 +150,26 @@ export function renderBoard(container, { team, members }) {
     });
   }
 
+  function openEdit(t) {
+    openModal({
+      title: "Edit task", submitLabel: "Save changes",
+      body: `<label class="field"><span>Title</span><input name="title" maxlength="120" value="${esc(t.title)}" /></label>
+        <label class="field"><span>Description <em>(optional)</em></span><textarea name="description" rows="3">${esc(t.description || "")}</textarea></label>
+        <label class="field"><span>Due date <em>(optional)</em></span><input name="dueDate" type="datetime-local" value="${toLocalInput(t.dueDate)}" /></label>`,
+      async onSubmit(f, m) {
+        const title = (f.get("title") || "").trim();
+        if (!title) throw new Error("Title is required.");
+        const due = f.get("dueDate");
+        replace(await api.patch("task", `/tasks/${t.id}`, {
+          title,
+          description: (f.get("description") || "").trim() || null,
+          dueDate: due ? new Date(due).toISOString() : null,
+        }));
+        m.close(); toast("Task updated");
+      },
+    });
+  }
+
   function openDelete(t) {
     openModal({
       title: "Delete task", submitLabel: "Delete", danger: true,
@@ -170,5 +202,5 @@ export function renderBoard(container, { team, members }) {
   }
 
   load();
-  return { openCreate, reload: load };
+  return { openCreate, openDetails, reload: load };
 }

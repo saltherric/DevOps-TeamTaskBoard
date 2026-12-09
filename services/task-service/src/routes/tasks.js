@@ -119,6 +119,35 @@ router.get(
   }),
 );
 
+// Edit title, description and/or due date. Fields left out stay as they are; null clears description or due date.
+router.patch(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const userId = currentUserId(req);
+    const id = parseId(req.params.id);
+    const { title, description, dueDate } = req.body || {};
+    const data = {};
+    if (title !== undefined) {
+      if (typeof title !== 'string' || !title.trim()) throw new HttpError(400, 'title cannot be empty');
+      data.title = title.trim();
+    }
+    if (description !== undefined) {
+      if (description !== null && typeof description !== 'string') {
+        throw new HttpError(400, 'description must be a string');
+      }
+      data.description = description ? description.trim() || null : null;
+    }
+    if (dueDate !== undefined) data.dueDate = parseDueDate(dueDate);
+    if (!Object.keys(data).length) throw new HttpError(400, 'nothing to update');
+
+    const task = await loadTask(id);
+    await requireMember(req, task.teamId, userId);
+    const updated = await prisma.task.update({ where: { id }, data });
+    req.log.info('task updated', { taskId: id, fields: Object.keys(data) });
+    res.json(updated);
+  }),
+);
+
 router.patch(
   '/:id/assign',
   asyncHandler(async (req, res) => {
