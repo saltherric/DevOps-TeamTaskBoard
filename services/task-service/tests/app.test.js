@@ -184,3 +184,35 @@ describe('PATCH /tasks/:id/status and DELETE', () => {
     expect((await request(app).delete('/tasks/7').set(auth)).status).toBe(204);
   });
 });
+
+describe('PATCH /tasks/:id', () => {
+  test('updates title, description and due date', async () => {
+    membersOfTeam5();
+    prisma.task.findUnique.mockResolvedValue(task);
+    const res = await request(app)
+      .patch('/tasks/7')
+      .set(auth)
+      .send({ title: ' Final report ', description: '', dueDate: '2026-12-20T10:00:00.000Z' });
+    expect(res.status).toBe(200);
+    expect(prisma.task.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { title: 'Final report', description: null, dueDate: new Date('2026-12-20T10:00:00.000Z') },
+    });
+    expect(res.body.title).toBe('Final report');
+  });
+
+  test('400 on an empty title', async () => {
+    expect((await request(app).patch('/tasks/7').set(auth).send({ title: '  ' })).status).toBe(400);
+  });
+
+  test('400 when nothing is sent', async () => {
+    expect((await request(app).patch('/tasks/7').set(auth).send({})).status).toBe(400);
+  });
+
+  test('403 for someone outside the team', async () => {
+    membersOfTeam5();
+    prisma.task.findUnique.mockResolvedValue({ ...task, teamId: 6 });
+    expect((await request(app).patch('/tasks/7').set(auth).send({ title: 'New' })).status).toBe(403);
+    expect(prisma.task.update).not.toHaveBeenCalled();
+  });
+});
