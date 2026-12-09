@@ -52,6 +52,7 @@
 - [x] TeamTask frontend by Hong Layeang (`services/frontend/`, nginx image `iamsansan/frontend`); gateway serves it at `/`, CI builds and pushes it as the 4th image (PR #16)
 - [x] Pre-merge check (2026-12-08): isolated local stack 8/8 healthy, newman direct 62/62 and via gateway 61/61, 503 demo + recovery OK, frontend survives a restart while user-service is down
 - [x] Merge run 48109979436: 9/9 jobs green; https://teamtaskboard.duckdns.org/ serves TeamTask, API + Grafana unchanged, `/metrics` still 404
+- [ ] Frontend follow-up: task summary on each team card, rename/delete team (leads), edit task, notification opens its task; new routes `PATCH`/`DELETE /teams/:id`, `PATCH /tasks/:id` (PR #18)
 - [x] Docs: REPORT.md, architecture diagram (frontend + build-push ×4)
 ## Environment check (2026-12-02)
 - ⚠️ node v26.14.0 locally — Haysan approved keeping it; Docker images and CI pin Node 20 · ✅ npm 11.21.3

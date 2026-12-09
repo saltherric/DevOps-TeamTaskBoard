@@ -1,6 +1,6 @@
 jest.mock('../src/lib/prisma', () => ({
   user: { findUnique: jest.fn(), create: jest.fn() },
-  team: { findUnique: jest.fn(), create: jest.fn() },
+  team: { findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
   teamMember: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn() },
 }));
 
@@ -232,5 +232,38 @@ describe('teams', () => {
   test('GET /teams/:id/members is 404 for an unknown team', async () => {
     prisma.team.findUnique.mockResolvedValue(null);
     expect((await request(app).get('/teams/99/members').set(auth())).status).toBe(404);
+  });
+
+  test('PATCH /teams/:id renames the team for a lead', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5, name: 'Core' });
+    prisma.teamMember.findUnique.mockResolvedValue({ teamId: 5, userId: 1, role: 'lead' });
+    prisma.team.update.mockImplementation(async ({ where, data }) => ({ id: where.id, ...data }));
+    const res = await request(app).patch('/teams/5').set(auth()).send({ name: '  Platform  ' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: 5, name: 'Platform' });
+  });
+
+  test('PATCH /teams/:id is 403 for a plain member', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5 });
+    prisma.teamMember.findUnique.mockResolvedValue({ teamId: 5, userId: 1, role: 'member' });
+    expect((await request(app).patch('/teams/5').set(auth()).send({ name: 'X' })).status).toBe(403);
+    expect(prisma.team.update).not.toHaveBeenCalled();
+  });
+
+  test('PATCH /teams/:id is 400 with an empty name', async () => {
+    expect((await request(app).patch('/teams/5').set(auth()).send({ name: ' ' })).status).toBe(400);
+  });
+
+  test('DELETE /teams/:id deletes the team for a lead', async () => {
+    prisma.team.findUnique.mockResolvedValue({ id: 5 });
+    prisma.teamMember.findUnique.mockResolvedValue({ teamId: 5, userId: 1, role: 'lead' });
+    prisma.team.delete.mockResolvedValue({ id: 5 });
+    expect((await request(app).delete('/teams/5').set(auth())).status).toBe(204);
+    expect(prisma.team.delete).toHaveBeenCalledWith({ where: { id: 5 } });
+  });
+
+  test('DELETE /teams/:id is 404 for an unknown team', async () => {
+    prisma.team.findUnique.mockResolvedValue(null);
+    expect((await request(app).delete('/teams/99').set(auth())).status).toBe(404);
   });
 });

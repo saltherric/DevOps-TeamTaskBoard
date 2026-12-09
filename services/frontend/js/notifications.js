@@ -60,32 +60,44 @@ export function renderNotifications(view, navigate) {
     }
     list.innerHTML = items.map((n) => {
       const t = TYPE[n.type] || { label: n.type, icon: "bell" };
-      return `<article class="notif ${n.isRead ? "read" : "unread"}">
+      const link = n.taskId ? ` notif-link" data-task="${n.taskId}" data-id="${n.id}" tabindex="0" title="Open task #${n.taskId}` : "";
+      return `<article class="notif ${n.isRead ? "read" : "unread"}${link}">
         <div class="notif-icon type-${esc(n.type)}">${icon(t.icon, 18)}</div>
         <div class="notif-main">
           <p class="notif-msg">${esc(n.message)}</p>
           <div class="notif-meta"><span class="pill pill-${esc(n.type)}">${esc(t.label)}</span>
             <span title="${esc(formatDate(n.createdAt))}">${esc(timeAgo(n.createdAt))}</span>
-            ${n.taskId ? `<button class="chip chip-btn mono" data-task="${n.taskId}" title="Open this task's board">Task #${n.taskId} ${icon("link", 12)}</button>` : ""}</div>
+            ${n.taskId ? `<span class="chip mono">Task #${n.taskId} ${icon("link", 12)}</span>` : ""}</div>
         </div>
         ${n.isRead ? `<span class="muted small">Read</span>` : `<button class="btn btn-secondary btn-sm" data-read="${n.id}">${icon("check", 14)}Mark read</button>`}
       </article>`;
     }).join("");
-    $$("[data-task]", list).forEach((b) => b.addEventListener("click", async () => {
-      setBusy(b, true);
-      try {
-        const t = await api.get("task", `/tasks/${b.dataset.task}`);
-        navigate(`#/teams/${t.teamId}`);
-      } catch (e) {
-        toast(e.status === 404 ? "That task no longer exists." : e.message, "error");
-        setBusy(b, false);
-      }
-    }));
-    $$("[data-read]", list).forEach((b) => b.addEventListener("click", async () => {
+    $$("[data-task]", list).forEach((card) => {
+      card.addEventListener("click", () => openTask(card));
+      card.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === card) openTask(card); });
+    });
+    $$("[data-read]", list).forEach((b) => b.addEventListener("click", async (e) => {
+      e.stopPropagation();
       setBusy(b, true);
       try { await api.patch("notification", `/notifications/${b.dataset.read}/read`); await load(); }
       catch (e) { toast(e.message, "error"); setBusy(b, false); }
     }));
+  }
+
+  // Opens the team board with the task's details. Opening an unread notification also marks it read.
+  async function openTask(card) {
+    if (card.classList.contains("is-opening")) return;
+    card.classList.add("is-opening");
+    try {
+      const t = await api.get("task", `/tasks/${card.dataset.task}`);
+      if (card.classList.contains("unread")) {
+        await api.patch("notification", `/notifications/${card.dataset.id}/read`).catch(() => {});
+      }
+      navigate(`#/teams/${t.teamId}/tasks/${t.id}`);
+    } catch (e) {
+      toast(e.status === 404 ? "That task no longer exists." : e.message, "error");
+      card.classList.remove("is-opening");
+    }
   }
 
   $$("[data-f]", view).forEach((t) => t.addEventListener("click", () => {

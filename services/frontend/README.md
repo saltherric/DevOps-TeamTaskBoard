@@ -34,10 +34,14 @@ the API and Grafana paths routed to their existing services (see `deploy/Caddyfi
 2. Dev creates a team, then adds Dive using Dive's email. An unknown email prompts them to register; adding an existing member shows an error.
 3. Dive refreshes My Teams: the team appears automatically.
 4. Dev creates a task (due within 24 h) and picks Dive by name in the Assignee dropdown, then moves it across columns and opens its details.
-5. Dive opens Notifications, clicks the `Task #N` link to reach the team board, and moves the task to Done.
+5. Dive opens Notifications and clicks the notification: the team board opens with that task's details, and the
+   notification is marked read. Dive moves the task to Done.
 6. Dev refreshes the board: the task is in Done and the card shows Dive's name.
 7. Click "Run reminders now": the toast shows `checked / sent / skipped`.
-8. Open the board first, then `docker compose stop user-service` and press Assign: the action shows an error. My Teams and the board also show errors while user-service is down.
+8. On My Teams each card lists its task counts and up to three open tasks; clicking one opens it on the board.
+9. Dev edits a task (pencil on the card) and renames the team from its card. Dive, a plain member, sees no
+   rename/delete buttons on the team card. Dev deletes a test team: its tasks go with it.
+10. Open the board first, then `docker compose stop user-service` and press Assign: the action shows an error. My Teams and the board also show errors while user-service is down.
 
 ## Notes
 
