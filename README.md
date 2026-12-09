@@ -13,11 +13,8 @@ Monitoring: Prometheus `9090` · Grafana `3000` · Loki `3100`.
 
 **Live:** https://teamtaskboard.duckdns.org/ · API e.g. https://teamtaskboard.duckdns.org/user/health · Grafana https://teamtaskboard.duckdns.org/grafana/ (AWS EC2, Sydney)
 
-![Architecture](docs/architecture.png)
-
 Each service writes only to its own Postgres database and calls the others over REST:
 task → user (membership check), task → notification (after an assign), notification → task + user (hourly reminders).
-See [docs/architecture.md](docs/architecture.md) for the request flows.
 
 ## Repo layout
 
@@ -29,7 +26,6 @@ deploy/                   production compose file and VM notes
 .github/workflows/        CI/CD pipeline (test → e2e → build-push → deploy)
 postman/                  API collection for the full demo flow
 scripts/demo.sh           curl demo, local or against the VM
-docs/                     architecture, report, decisions log, progress
 ```
 
 ## Run locally
@@ -116,13 +112,6 @@ docker compose start user-service
 `main` is protected: PRs only, and the 3 `test` jobs plus `e2e` must pass before merging.
 
 Secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `VM_HOST`, `VM_USER`, `SSH_KEY`. Deploy details: [deploy/README.md](deploy/README.md).
-
-## Docs
-
-- [docs/REPORT.md](docs/REPORT.md): project report
-- [docs/architecture.md](docs/architecture.md): diagram and request flows
-- [docs/DECISIONS.md](docs/DECISIONS.md): every technical decision and problem, with reasons
-- [docs/PROGRESS.md](docs/PROGRESS.md): phase checklist and check results
 
 ## Links
 
