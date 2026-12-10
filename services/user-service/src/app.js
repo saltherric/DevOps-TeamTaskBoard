@@ -15,7 +15,7 @@ app.use(requestId);
 app.use(metricsMiddleware);
 
 // Open endpoints
-app.get('/health', (req, res) => res.json({ status: 'ok', service: config.serviceName }));
+app.get('/health', (req, res) => res.json({ status: 'broken', service: config.serviceName }));
 app.get('/metrics', async (req, res) => {
   res.set('Content-Type', register.contentType);
   res.end(await register.metrics());
